@@ -81,6 +81,20 @@ void main() {
     final body = e.texts(e.fireAt).body;
     expect(body, contains('Идеи подарков: Книга'));
     expect(body, isNot(contains('Шарф')));
+    final off = buildEvents(
+            [g], DateTime(2026, 3, 1), const AppSettings(useGifts: false))
+        .firstWhere((e) => e.kind == EventKind.warning);
+    expect(off.texts(off.fireAt).body, isNot(contains('Идеи подарков')));
+  });
+
+  test('напоминания заранее отключаются настройкой', () {
+    final on = buildEvents([p], DateTime(2026, 3, 1));
+    final off = buildEvents(
+        [p], DateTime(2026, 3, 1), const AppSettings(useAdvance: false));
+    expect(on.any((e) => e.kind == EventKind.warning), isTrue);
+    expect(off.any((e) => e.kind == EventKind.warning), isFalse);
+    expect(off.any((e) => e.kind == EventKind.birthday), isTrue);
+    expect(AppSettings.fromJson({}).useAdvance, isTrue);
   });
 
   test('комментарий в уведомлении отключается настройкой', () {

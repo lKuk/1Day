@@ -405,7 +405,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       if (i == 0 || monthOf(visible[i - 1]) != monthOf(p))
                         _MonthHeader(monthOf(p)),
                       _PersonTile(
-                          person: p, now: now, onTap: () => _openEditor(p)),
+                          person: p,
+                          now: now,
+                          showAdvance: _settings.useAdvance,
+                          onTap: () => _openEditor(p)),
                     ],
                   ],
                 ),
@@ -465,8 +468,14 @@ class _PersonTile extends StatelessWidget {
   final Person person;
   final DateTime now;
   final VoidCallback onTap;
+
+  /// Колокольчик «напоминание заранее» — только если функция включена.
+  final bool showAdvance;
   const _PersonTile(
-      {required this.person, required this.now, required this.onTap});
+      {required this.person,
+      required this.now,
+      required this.showAdvance,
+      required this.onTap});
 
   String get _initials {
     final parts = person.name.split(RegExp(r'\s+')).where((s) => s.isNotEmpty);
@@ -516,12 +525,14 @@ class _PersonTile extends StatelessWidget {
                   : null),
           subtitle: Text('$line1\n$line2'),
           isThreeLine: true,
-          trailing: Icon(
-            person.daysBefore > 0
-                ? Icons.notifications_active_outlined
-                : Icons.notifications_none_outlined,
-            color: person.daysBefore > 0 ? cs.primary : cs.outline,
-          ),
+          trailing: showAdvance
+              ? Icon(
+                  person.daysBefore > 0
+                      ? Icons.notifications_active_outlined
+                      : Icons.notifications_none_outlined,
+                  color: person.daysBefore > 0 ? cs.primary : cs.outline,
+                )
+              : null,
         ),
       ),
     );

@@ -504,54 +504,61 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              Card(
-                margin: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
-                  side: BorderSide(color: theme.colorScheme.outline),
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.card_giftcard),
-                  title: const Text('Идеи подарков'),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_giftsSummary),
-                      _giftChips(theme),
-                    ],
+              // Скрытые идеи не стираются: сохраняются как были.
+              if (widget.settings.useGifts) ...[
+                const SizedBox(height: 16),
+                Card(
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                    side: BorderSide(color: theme.colorScheme.outline),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _openGifts,
+                  child: ListTile(
+                    leading: const Icon(Icons.card_giftcard),
+                    title: const Text('Идеи подарков'),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_giftsSummary),
+                        _giftChips(theme),
+                      ],
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _openGifts,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Напомнить заранее'),
-                subtitle: Text(
-                    'В день рождения уведомление придёт в ${widget.settings.notifyTimeLabel} '
-                    'в любом случае'),
-                value: _advance,
-                onChanged: (v) => setState(() => _advance = v),
-              ),
-              if (_advance)
-                TextFormField(
-                  controller: _daysBefore,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: 'За сколько дней',
-                    suffixText: 'дн.',
-                    prefixIcon: Icon(Icons.card_giftcard),
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) {
-                    final n = int.tryParse((v ?? '').trim());
-                    if (n == null || n < 1 || n > 90) return 'От 1 до 90';
-                    return null;
-                  },
+              // Функция выключена в настройках — скрываем, но значения
+              // записи сохраняются как были.
+              if (widget.settings.useAdvance) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Напомнить заранее'),
+                  subtitle: Text(
+                      'В день рождения уведомление придёт в ${widget.settings.notifyTimeLabel} '
+                      'в любом случае'),
+                  value: _advance,
+                  onChanged: (v) => setState(() => _advance = v),
                 ),
+                if (_advance)
+                  TextFormField(
+                    controller: _daysBefore,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'За сколько дней',
+                      suffixText: 'дн.',
+                      prefixIcon: Icon(Icons.card_giftcard),
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (v) {
+                      final n = int.tryParse((v ?? '').trim());
+                      if (n == null || n < 1 || n > 90) return 'От 1 до 90';
+                      return null;
+                    },
+                  ),
+              ],
             ],
           ),
         ),

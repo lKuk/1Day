@@ -59,20 +59,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               leading: const Icon(Icons.schedule),
               title: const Text('Время уведомлений'),
-              subtitle: const Text(
-                  'Во сколько приходят поздравления и напоминания заранее'),
+              subtitle: Text(_settings.useAdvance
+                  ? 'Во сколько приходят поздравления и напоминания заранее'
+                  : 'Во сколько приходят поздравления'),
               trailing: Text(_settings.notifyTimeLabel,
                   style: Theme.of(context).textTheme.titleMedium),
               onTap: _pickTime,
             ),
             SwitchListTile(
               secondary: const Icon(Icons.card_giftcard),
-              title: const Text('Напоминать заранее'),
-              subtitle: const Text('Для новых дней рождения по умолчанию'),
-              value: _settings.defaultAdvance,
-              onChanged: (v) => _update(_settings.copyWith(defaultAdvance: v)),
+              title: const Text('Напоминания заранее'),
+              subtitle: const Text(
+                  'Предупреждать за несколько дней, чтобы успеть с подарком'),
+              value: _settings.useAdvance,
+              onChanged: (v) => _update(_settings.copyWith(useAdvance: v)),
             ),
-            if (_settings.defaultAdvance)
+            if (_settings.useAdvance)
+              SwitchListTile(
+                contentPadding: const EdgeInsets.only(left: 72, right: 24),
+                title: const Text('Включать для новых записей'),
+                value: _settings.defaultAdvance,
+                onChanged: (v) =>
+                    _update(_settings.copyWith(defaultAdvance: v)),
+              ),
+            if (_settings.useAdvance && _settings.defaultAdvance)
               ListTile(
                 contentPadding: const EdgeInsets.only(left: 72, right: 8),
                 title: const Text('За сколько дней'),
@@ -111,6 +121,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Поле «Комментарий» в записи и текст комментария в уведомлениях'),
               value: _settings.useComments,
               onChanged: (v) => _update(_settings.copyWith(useComments: v)),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.lightbulb_outline),
+              title: const Text('Идеи подарков'),
+              subtitle: const Text(
+                  'Список идей в записи и подсказка с идеями в напоминании'),
+              value: _settings.useGifts,
+              onChanged: (v) => _update(_settings.copyWith(useGifts: v)),
             ),
             const Divider(),
             const ListTile(

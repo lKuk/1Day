@@ -34,8 +34,11 @@ class BirthdayEvent {
   /// Добавлять ли комментарий записи в текст (настройка «Комментарии»).
   final bool withComment;
 
+  /// Добавлять ли идеи подарков (настройка «Идеи подарков»).
+  final bool withGifts;
+
   BirthdayEvent(this.person, this.kind, this.birthday, this.fireAt,
-      {this.withComment = true});
+      {this.withComment = true, this.withGifts = true});
 
   String get key =>
       '${person.id}|${kind.name}|${birthday.year}-${birthday.month}-${birthday.day}';
@@ -58,7 +61,9 @@ class BirthdayEvent {
     final note = !withComment || person.comment.trim().isEmpty
         ? ''
         : '\n📝 ${person.comment.trim()}';
-    final ideas = person.gifts.where((g) => !g.given).map((g) => g.title);
+    final ideas = withGifts
+        ? person.gifts.where((g) => !g.given).map((g) => g.title)
+        : const <String>[];
     final giftNote =
         ideas.isEmpty ? '' : '\n💡 Идеи подарков: ${ideas.join(', ')}';
     final jubilee = age != null && isJubilee(age);
@@ -148,10 +153,10 @@ List<BirthdayEvent> buildEvents(List<Person> people, DateTime now,
       add(BirthdayEvent(
           p, EventKind.birthday, bd, DateTime(bd.year, bd.month, bd.day, h, m),
           withComment: withComment));
-      if (p.daysBefore > 0) {
+      if (settings.useAdvance && p.daysBefore > 0) {
         add(BirthdayEvent(p, EventKind.warning, bd,
             DateTime(bd.year, bd.month, bd.day - p.daysBefore, h, m),
-            withComment: withComment));
+            withComment: withComment, withGifts: settings.useGifts));
       }
     }
   }

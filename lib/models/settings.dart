@@ -11,6 +11,10 @@ class AppSettings {
   /// Тема оформления: как в системе, светлая или тёмная.
   final ThemeMode themeMode;
 
+  /// Функция «напоминания заранее» целиком. Выключена — предварительные
+  /// уведомления не приходят, а настройки записей сохраняются как были.
+  final bool useAdvance;
+
   /// Для новой записи: включать ли напоминание заранее и за сколько дней.
   /// Число хранится и при выключенном флаге, чтобы не терялось.
   final bool defaultAdvance;
@@ -19,13 +23,18 @@ class AppSettings {
   /// Показывать поле «Комментарий» и добавлять комментарий в уведомления.
   final bool useComments;
 
+  /// Список идей подарков в записи и подсказка с идеями в напоминании.
+  final bool useGifts;
+
   const AppSettings({
     this.notifyHour = kDefaultNotifyHour,
     this.notifyMinute = 0,
     this.themeMode = ThemeMode.system,
+    this.useAdvance = true,
     this.defaultAdvance = true,
     this.defaultDaysBefore = 3,
     this.useComments = true,
+    this.useGifts = true,
   });
 
   String get notifyTimeLabel => formatTime(notifyHour, notifyMinute);
@@ -34,26 +43,32 @@ class AppSettings {
     int? notifyHour,
     int? notifyMinute,
     ThemeMode? themeMode,
+    bool? useAdvance,
     bool? defaultAdvance,
     int? defaultDaysBefore,
     bool? useComments,
+    bool? useGifts,
   }) =>
       AppSettings(
         notifyHour: notifyHour ?? this.notifyHour,
         notifyMinute: notifyMinute ?? this.notifyMinute,
         themeMode: themeMode ?? this.themeMode,
+        useAdvance: useAdvance ?? this.useAdvance,
         defaultAdvance: defaultAdvance ?? this.defaultAdvance,
         defaultDaysBefore: defaultDaysBefore ?? this.defaultDaysBefore,
         useComments: useComments ?? this.useComments,
+        useGifts: useGifts ?? this.useGifts,
       );
 
   Map<String, dynamic> toJson() => {
         'notifyHour': notifyHour,
         'notifyMinute': notifyMinute,
         'themeMode': themeMode.name,
+        'useAdvance': useAdvance,
         'defaultAdvance': defaultAdvance,
         'defaultDaysBefore': defaultDaysBefore,
         'useComments': useComments,
+        'useGifts': useGifts,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -62,9 +77,11 @@ class AppSettings {
         notifyMinute: ((j['notifyMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),
         themeMode: ThemeMode.values.firstWhere((m) => m.name == j['themeMode'],
             orElse: () => ThemeMode.system),
+        useAdvance: j['useAdvance'] as bool? ?? true,
         defaultAdvance: j['defaultAdvance'] as bool? ?? true,
         defaultDaysBefore:
             ((j['defaultDaysBefore'] as num?)?.toInt() ?? 3).clamp(1, 90),
         useComments: j['useComments'] as bool? ?? true,
+        useGifts: j['useGifts'] as bool? ?? true,
       );
 }
