@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../utils/dates.dart';
+import '../utils/declension.dart';
 
 /// Пол необязателен; от него зависит цвет записи.
 enum Gender {
@@ -27,6 +28,11 @@ class Person {
   /// Год рождения необязателен.
   final int? year;
   final Gender? gender;
+
+  /// Склонение, исправленное вручную: «у кого?» и «кому?».
+  /// null — склонять автоматически.
+  final String? nameGenitive;
+  final String? nameDative;
   final String comment;
 
   /// За сколько дней предупредить заранее (0 — не предупреждать).
@@ -39,6 +45,8 @@ class Person {
     required this.month,
     this.year,
     this.gender,
+    this.nameGenitive,
+    this.nameDative,
     this.comment = '',
     this.daysBefore = 0,
   });
@@ -59,6 +67,12 @@ class Person {
   int? turningAge(DateTime now) =>
       year == null ? null : nextBirthday(now).year - year!;
 
+  /// «у кого?» / «кому?»; null — если уверенно просклонять нельзя.
+  String? get genitiveName =>
+      nameGenitive ?? declineName(name, gender, NameCase.genitive);
+  String? get dativeName =>
+      nameDative ?? declineName(name, gender, NameCase.dative);
+
   String get dateLabel =>
       formatDayMonth(day, month) + (year != null ? ' $year' : '');
 
@@ -69,6 +83,8 @@ class Person {
         'month': month,
         'year': year,
         'gender': gender?.code,
+        if (nameGenitive != null) 'nameGen': nameGenitive,
+        if (nameDative != null) 'nameDat': nameDative,
         'comment': comment,
         'daysBefore': daysBefore,
       };
@@ -96,8 +112,15 @@ class Person {
       month: month,
       year: year,
       gender: Gender.fromCode(j['gender']),
+      nameGenitive: _optString(j['nameGen']),
+      nameDative: _optString(j['nameDat']),
       comment: (j['comment'] ?? '').toString(),
       daysBefore: ((j['daysBefore'] as num?)?.toInt() ?? 0).clamp(0, 365),
     );
+  }
+
+  static String? _optString(Object? v) {
+    final t = v?.toString().trim() ?? '';
+    return t.isEmpty ? null : t;
   }
 }

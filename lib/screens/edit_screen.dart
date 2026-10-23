@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/person.dart';
 import '../models/settings.dart';
 import '../utils/dates.dart';
+import '../utils/declension.dart';
 import '../utils/theme.dart';
 
 class EditResult {
@@ -38,6 +39,10 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   late bool _advance;
   Gender? _gender;
 
+  /// Склонение, исправленное вручную (null — автоматическое).
+  String? _nameGen;
+  String? _nameDat;
+
   bool get _isNew => widget.person == null;
 
   @override
@@ -54,6 +59,8 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     _month = p?.month ?? now.month;
     _advance = before > 0;
     _gender = p?.gender;
+    _nameGen = p?.nameGenitive;
+    _nameDat = p?.nameDative;
   }
 
   @override
@@ -139,10 +146,112 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
       month: _month,
       year: _year.text.trim().isEmpty ? null : int.parse(_year.text.trim()),
       gender: _gender,
+      nameGenitive: _nameGen,
+      nameDative: _nameDat,
       comment: _comment.text.trim(),
       daysBefore: _advance ? int.tryParse(_daysBefore.text.trim()) ?? 0 : 0,
     );
     Navigator.pop(context, EditResult.saved(person));
+  }
+
+  String? _autoDecline(NameCase c) =>
+      declineName(_name.text.trim(), _gender, c);
+
+  /// Подсказка под ФИО: как имя будет выглядеть в уведомлениях.
+  Widget _declensionHint(ThemeData theme) {
+    final name = _name.text.trim();
+    if (name.isEmpty) return const SizedBox.shrink();
+    final gen = _nameGen ?? _autoDecline(NameCase.genitive);
+    final dat = _nameDat ?? _autoDecline(NameCase.dative);
+    final manual = _nameGen != null || _nameDat != null;
+    final text = gen != null && dat != null
+        ? 'В уведомлениях: «у $gen», «$dat исполнится…»'
+            '${manual ? ' (вручную)' : ''}'
+        : 'Склонение не определено — в уведомлениях имя будет как есть'
+            '${_gender == null ? '. Укажите пол, чтобы склонять точнее' : ''}';
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(text,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ),
+          IconButton(
+            tooltip: 'Исправить склонение',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            onPressed: _editDeclension,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editDeclension() async {
+    final name = _name.text.trim();
+    final autoGen = _autoDecline(NameCase.genitive);
+    final autoDat = _autoDecline(NameCase.dative);
+    final gen = TextEditingController(text: _nameGen ?? autoGen ?? name);
+    final dat = TextEditingController(text: _nameDat ?? autoDat ?? name);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _themed(
+          ctx,
+          AlertDialog(
+            title: const Text('Склонение имени'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: gen,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'У кого?',
+                    helperText: '«день рождения у …»',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: dat,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Кому?',
+                    helperText: '«… исполнится 35 лет»',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'auto'),
+                  child: const Text('Автоматически')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Отмена')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, 'save'),
+                  child: const Text('Сохранить')),
+            ],
+          )),
+    );
+    // Совпадает с автоматическим или пусто — храним null (склонять самим).
+    String? manual(String v, String? auto) {
+      final t = v.trim();
+      return t.isEmpty || t == auto ? null : t;
+    }
+
+    if (result != null && mounted) {
+      setState(() {
+        _nameGen = result == 'save' ? manual(gen.text, autoGen) : null;
+        _nameDat = result == 'save' ? manual(dat.text, autoDat) : null;
+      });
+    }
+    gen.dispose();
+    dat.dispose();
   }
 
   Future<void> _delete() async {
@@ -211,8 +320,14 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                 ),
                 validator: (v) =>
                     (v ?? '').trim().isEmpty ? 'Введите имя' : null,
+                // Имя изменилось — ручное склонение уже не подходит.
+                onChanged: (_) => setState(() {
+                  _nameGen = null;
+                  _nameDat = null;
+                }),
               ),
-              const SizedBox(height: 16),
+              _declensionHint(theme),
+              const SizedBox(height: 8),
               SegmentedButton<Gender?>(
                 segments: const [
                   ButtonSegment(

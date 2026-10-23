@@ -62,12 +62,23 @@ class BirthdayEvent {
       null => ('', ''),
     };
 
+    // Склонённое имя или null — тогда фраза строится с именем
+    // в именительном: «день рождения — Анна» вместо «у Анна».
+    final gen = person.genitiveName;
+    final dat = person.dativeName;
+    final ageStr = age != null ? '$age ${yearsWord(age)}' : '';
+
     if (kind == EventKind.warning) {
       final days = daysBetween(at, birthday);
       final when = days <= 1 ? 'Завтра' : 'Через $days ${daysWord(days)}';
-      final what = age != null
-          ? '$name исполнится $age ${yearsWord(age)}${jubilee ? ' — юбилей!' : ''}'
-          : 'день рождения у $name';
+      final String what;
+      if (age != null) {
+        what = dat != null
+            ? '$dat исполнится $ageStr${jubilee ? ' — юбилей!' : ''}'
+            : '$occasion — $name, исполнится $ageStr';
+      } else {
+        what = gen != null ? '$occasion у $gen' : '$occasion — $name';
+      }
       return (
         title: '🎁 Скоро $occasion: $name',
         body: '$when ($dateStr) $what. '
@@ -77,18 +88,30 @@ class BirthdayEvent {
 
     final late = daysBetween(birthday, at);
     if (late <= 0) {
+      final String what;
+      if (age != null) {
+        what = dat != null
+            ? '$dat исполняется $ageStr.'
+            : '$name — сегодня исполняется $ageStr.';
+      } else {
+        what = gen != null
+            ? 'Сегодня день рождения у $gen.'
+            : 'Сегодня день рождения: $name.';
+      }
       return (
         title: jubilee ? '🎖 Сегодня юбилей!' : '🎉 Сегодня день рождения!',
-        body: (age != null
-                ? '$name исполняется $age ${yearsWord(age)}. '
-                : 'Сегодня день рождения у $name. ') +
-            'Не забудьте поздравить$him!$note',
+        body: '$what Не забудьте поздравить$him!$note',
       );
     }
+    final who = gen != null ? 'у $gen' : '— $name';
+    final turned = age == null
+        ? ''
+        : gen != null
+            ? ' — исполнилось $ageStr'
+            : ', исполнилось $ageStr';
     return (
       title: '🎉 Пропущенный $occasion',
-      body: '$dateStr был $occasion у $name'
-          '${age != null ? ' — исполнилось $age ${yearsWord(age)}' : ''}. '
+      body: '$dateStr был $occasion $who$turned. '
           'Ещё не поздно поздравить$him!$note',
     );
   }
