@@ -1,4 +1,5 @@
 import 'package:bday_reminder/models/person.dart';
+import 'package:bday_reminder/models/settings.dart';
 import 'package:bday_reminder/services/birthday_events.dart';
 import 'package:bday_reminder/utils/dates.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,10 +63,19 @@ void main() {
     final events = buildEvents([p], DateTime(2026, 3, 1));
     final first = events.take(2).toList();
     expect(first[0].kind, EventKind.warning);
-    expect(first[0].fireAt, DateTime(2026, 3, 12, kNotifyHour));
+    expect(first[0].fireAt, DateTime(2026, 3, 12, kDefaultNotifyHour));
     expect(first[1].kind, EventKind.birthday);
-    expect(first[1].fireAt, DateTime(2026, 3, 15, kNotifyHour));
+    expect(first[1].fireAt, DateTime(2026, 3, 15, kDefaultNotifyHour));
     expect(first[1].texts(first[1].fireAt).body, contains('36 лет'));
+  });
+
+  test('время уведомлений берётся из настроек', () {
+    const s = AppSettings(notifyHour: 21, notifyMinute: 30);
+    final e = buildEvents([p], DateTime(2026, 3, 1), s)
+        .firstWhere((e) => e.kind == EventKind.birthday);
+    expect(e.fireAt, DateTime(2026, 3, 15, 21, 30));
+    expect(AppSettings.fromJson({}).notifyTimeLabel, '7:00');
+    expect(AppSettings.fromJson(s.toJson()).notifyTimeLabel, '21:30');
   });
 
   test('пропущенное поздравление актуально ещё несколько дней', () {

@@ -1,5 +1,8 @@
-/// Час, в который приходят все уведомления.
-const int kNotifyHour = 7;
+/// Час уведомлений по умолчанию (меняется в настройках).
+const int kDefaultNotifyHour = 7;
+
+String formatTime(int hour, int minute) =>
+    '$hour:${minute.toString().padLeft(2, '0')}';
 
 const monthsGenitive = [
   'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',

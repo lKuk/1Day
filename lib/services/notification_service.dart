@@ -8,11 +8,13 @@ import 'package:timezone/timezone.dart' as tz;
 import '../utils/dates.dart';
 import 'birthday_events.dart';
 import 'storage.dart';
+import 'widget_service.dart';
 
 /// Планирование уведомлений и «догоняющий» показ пропущенных.
 ///
 /// Схема надёжности:
-/// 1. Ближайшие события планируются системой на 07:00 (AlarmManager / iOS).
+/// 1. Ближайшие события планируются системой на время из настроек
+///    (AlarmManager / iOS).
 /// 2. [sync] вызывается при каждом запуске/возврате в приложение и (на Android)
 ///    фоновой задачей каждые ~15 минут, в том числе после перезагрузки.
 ///    Если время события прошло, а уведомление так и не было показано
@@ -122,6 +124,10 @@ class NotificationService {
     final now = at ?? DateTime.now();
 
     final people = await Storage.loadPeople();
+    // Виджет обновляем при каждой синхронизации (запуск, изменения, фон).
+    try {
+      await WidgetService.update(people);
+    } catch (_) {}
     final state = await Storage.loadState();
     final shown = Map<String, int>.from(
         (state['shown'] as Map?)?.map((k, v) => MapEntry('$k', (v as num).toInt())) ?? {});
@@ -130,7 +136,8 @@ class NotificationService {
     final pending =
         (await _plugin.pendingNotificationRequests()).map((r) => r.id).toSet();
 
-    final events = buildEvents(people, now);
+    final settings = await Storage.loadSettings();
+    final events = buildEvents(people, now, settings);
     final today = dateOnly(now);
     final justShown = <int>{};
 
@@ -171,7 +178,9 @@ class NotificationService {
 
     final signature = notificationIdFor(
         jsonEncode(people.map((p) => p.toJson()).toList()) +
-            future.map((e) => '${e.key}:${e.texts(e.fireAt).body}').join(',') +
+            future
+                .map((e) => '${e.key}@${e.fireAt}:${e.texts(e.fireAt).body}')
+                .join(',') +
             '${await exactAlarmsAllowed()}');
     final upToDate = state['signature'] == signature &&
         futureIds.every(pending.contains);
@@ -187,7 +196,7 @@ class NotificationService {
             e.id,
             t.title,
             t.body,
-            // Абсолютный момент в UTC: локальное 07:00 (с учётом летнего
+            // Абсолютный момент в UTC: локальное время (с учётом летнего
             // времени) уже посчитано DateTime. При смене часового пояса
             // всё перепланируется при следующей синхронизации.
             tz.TZDateTime.from(e.fireAt.toUtc(), tz.UTC),

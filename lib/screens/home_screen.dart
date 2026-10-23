@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../models/person.dart';
+import '../models/settings.dart';
 import '../services/backup_service.dart';
 import '../services/notification_service.dart';
 import '../services/storage.dart';
 import '../utils/dates.dart';
 import '../utils/theme.dart';
 import 'edit_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,10 +19,11 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-enum _MenuAction { export, import, test, help }
+enum _MenuAction { settings, export, import, test, help }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Person> _people = [];
+  AppSettings _settings = const AppSettings();
   bool _loading = true;
   bool _notificationsOk = true;
   bool _exactOk = true;
@@ -69,9 +72,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _reload() async {
     final people = await Storage.loadPeople();
+    final settings = await Storage.loadSettings();
     if (!mounted) return;
     setState(() {
       _people = people;
+      _settings = settings;
       _loading = false;
     });
   }
@@ -99,7 +104,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openEditor([Person? person]) async {
     final result = await Navigator.push<EditResult>(
       context,
-      MaterialPageRoute(builder: (_) => EditPersonScreen(person: person)),
+      MaterialPageRoute(
+          builder: (_) => EditPersonScreen(
+              person: person, notifyTime: _settings.notifyTimeLabel)),
     );
     if (result == null) return;
     setState(() {
@@ -192,7 +199,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         title: const Text('Надёжность уведомлений'),
         content: SingleChildScrollView(
           child: Text(
-            'Уведомления приходят без звука в $kNotifyHour:00.\n\n'
+            'Уведомления приходят без звука в ${_settings.notifyTimeLabel} '
+            '(время меняется в настройках).\n\n'
             'Если телефон был выключен, уведомление появится после включения '
             '(Android — автоматически в течение нескольких минут; iOS — '
             'система доставит его сама, а также при открытии приложения).\n\n'
@@ -215,6 +223,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _openSettings() async {
+    final updated = await Navigator.push<AppSettings>(
+      context,
+      MaterialPageRoute(builder: (_) => SettingsScreen(settings: _settings)),
+    );
+    if (updated == null || !mounted) return;
+    setState(() => _settings = updated);
+    await _sync();
+  }
+
   void _closeSearch() => setState(() {
         _searching = false;
         _query = '';
@@ -223,6 +241,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _onMenu(_MenuAction a) async {
     switch (a) {
+      case _MenuAction.settings:
+        await _openSettings();
       case _MenuAction.export:
         await _export();
       case _MenuAction.import:
@@ -301,6 +321,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onSelected: _onMenu,
               itemBuilder: (_) => const [
                 PopupMenuItem(
+                  value: _MenuAction.settings,
+                  child: ListTile(
+                      leading: Icon(Icons.settings_outlined),
+                      title: Text('Настройки')),
+                ),
+                PopupMenuItem(
                   value: _MenuAction.export,
                   child: ListTile(
                       leading: Icon(Icons.upload_file),
@@ -352,7 +378,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     if (Platform.isAndroid && !_exactOk)
                       _WarningCard(
                         text: 'Нет разрешения «Будильники и напоминания» — '
-                            'уведомления могут прийти позже $kNotifyHour:00.',
+                            'уведомления могут прийти позже ${_settings.notifyTimeLabel}.',
                         action: 'Настроить',
                         onPressed: NotificationService.requestExactAlarms,
                       ),
@@ -491,10 +517,10 @@ class _PersonTile extends StatelessWidget {
           subtitle: Text('$line1\n$line2'),
           isThreeLine: true,
           trailing: Icon(
-            person.remind
+            person.daysBefore > 0
                 ? Icons.notifications_active_outlined
-                : Icons.notifications_off_outlined,
-            color: person.remind ? cs.primary : cs.outline,
+                : Icons.notifications_none_outlined,
+            color: person.daysBefore > 0 ? cs.primary : cs.outline,
           ),
         ),
       ),

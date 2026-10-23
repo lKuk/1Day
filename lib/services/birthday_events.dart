@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/person.dart';
+import '../models/settings.dart';
 import '../utils/dates.dart';
 
 enum EventKind { warning, birthday }
@@ -27,7 +28,7 @@ class BirthdayEvent {
   /// Дата дня рождения (без времени).
   final DateTime birthday;
 
-  /// Момент показа (07:00 локального времени).
+  /// Момент показа (время из настроек, локальное).
   final DateTime fireAt;
 
   BirthdayEvent(this.person, this.kind, this.birthday, this.fireAt);
@@ -95,7 +96,9 @@ class BirthdayEvent {
 
 /// Все события вокруг [now]: недавние (для «догоняющих» уведомлений)
 /// и будущие примерно на год вперёд. Отсортированы по времени показа.
-List<BirthdayEvent> buildEvents(List<Person> people, DateTime now) {
+List<BirthdayEvent> buildEvents(List<Person> people, DateTime now,
+    [AppSettings settings = const AppSettings()]) {
+  final h = settings.notifyHour, m = settings.notifyMinute;
   final horizon = now.add(const Duration(days: 400));
   final result = <BirthdayEvent>[];
 
@@ -106,15 +109,15 @@ List<BirthdayEvent> buildEvents(List<Person> people, DateTime now) {
     }
   }
 
-  for (final p in people.where((p) => p.remind)) {
+  for (final p in people) {
     for (var y = now.year - 1; y <= now.year + 1; y++) {
       if (p.year != null && y <= p.year!) continue;
       final bd = occurrenceIn(y, p.month, p.day);
       add(BirthdayEvent(p, EventKind.birthday, bd,
-          DateTime(bd.year, bd.month, bd.day, kNotifyHour)));
+          DateTime(bd.year, bd.month, bd.day, h, m)));
       if (p.daysBefore > 0) {
         add(BirthdayEvent(p, EventKind.warning, bd,
-            DateTime(bd.year, bd.month, bd.day - p.daysBefore, kNotifyHour)));
+            DateTime(bd.year, bd.month, bd.day - p.daysBefore, h, m)));
       }
     }
   }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Обновление раз в час — страховка, чтобы «через N дней» сменилось после полуночи;
+     приложение и фоновая задача обновляют виджет и сами. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/birthday_widget"
+    android:previewLayout="@layout/birthday_widget"
+    android:minWidth="250dp"
+    android:minHeight="170dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="3600000"
+    android:widgetCategory="home_screen" />

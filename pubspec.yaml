@@ -16,6 +16,7 @@ dependencies:
   workmanager: ^0.8.0
   path_provider: ^2.1.5
   file_picker: ^10.0.0
+  home_widget: ^0.10.0
 
 dev_dependencies:
   flutter_test:

@@ -18,7 +18,10 @@ class EditResult {
 
 class EditPersonScreen extends StatefulWidget {
   final Person? person;
-  const EditPersonScreen({super.key, this.person});
+
+  /// Время уведомлений из настроек, для подсказки.
+  final String notifyTime;
+  const EditPersonScreen({super.key, this.person, required this.notifyTime});
 
   @override
   State<EditPersonScreen> createState() => _EditPersonScreenState();
@@ -32,7 +35,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   late final TextEditingController _daysBefore;
   late int _day;
   late int _month;
-  late bool _remind;
+  late bool _advance;
   Gender? _gender;
 
   bool get _isNew => widget.person == null;
@@ -45,10 +48,11 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     _name = TextEditingController(text: p?.name ?? '');
     _year = TextEditingController(text: p?.year?.toString() ?? '');
     _comment = TextEditingController(text: p?.comment ?? '');
-    _daysBefore = TextEditingController(text: '${p?.daysBefore ?? 3}');
+    final before = p?.daysBefore ?? 3;
+    _daysBefore = TextEditingController(text: '${before > 0 ? before : 3}');
     _day = p?.day ?? now.day;
     _month = p?.month ?? now.month;
-    _remind = p?.remind ?? true;
+    _advance = before > 0;
     _gender = p?.gender;
   }
 
@@ -136,8 +140,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
       year: _year.text.trim().isEmpty ? null : int.parse(_year.text.trim()),
       gender: _gender,
       comment: _comment.text.trim(),
-      remind: _remind,
-      daysBefore: int.tryParse(_daysBefore.text.trim()) ?? 0,
+      daysBefore: _advance ? int.tryParse(_daysBefore.text.trim()) ?? 0 : 0,
     );
     Navigator.pop(context, EditResult.saved(person));
   }
@@ -320,28 +323,27 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Напоминание'),
-                subtitle: Text(_remind
-                    ? 'Уведомление в $kNotifyHour:00 в день рождения'
-                    : 'Уведомления выключены'),
-                value: _remind,
-                onChanged: (v) => setState(() => _remind = v),
+                title: const Text('Напомнить заранее'),
+                subtitle: Text(
+                    'В день рождения уведомление придёт в ${widget.notifyTime} '
+                    'в любом случае'),
+                value: _advance,
+                onChanged: (v) => setState(() => _advance = v),
               ),
-              if (_remind)
+              if (_advance)
                 TextFormField(
                   controller: _daysBefore,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: const InputDecoration(
-                    labelText: 'Напомнить заранее за',
+                    labelText: 'За сколько дней',
                     suffixText: 'дн.',
-                    helperText: '0 — без предварительного напоминания',
                     prefixIcon: Icon(Icons.card_giftcard),
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) {
                     final n = int.tryParse((v ?? '').trim());
-                    if (n == null || n < 0 || n > 90) return 'От 0 до 90';
+                    if (n == null || n < 1 || n > 90) return 'От 1 до 90';
                     return null;
                   },
                 ),

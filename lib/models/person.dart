@@ -28,7 +28,6 @@ class Person {
   final int? year;
   final Gender? gender;
   final String comment;
-  final bool remind;
 
   /// За сколько дней предупредить заранее (0 — не предупреждать).
   final int daysBefore;
@@ -41,7 +40,6 @@ class Person {
     this.year,
     this.gender,
     this.comment = '',
-    this.remind = true,
     this.daysBefore = 0,
   });
 
@@ -72,7 +70,6 @@ class Person {
         'year': year,
         'gender': gender?.code,
         'comment': comment,
-        'remind': remind,
         'daysBefore': daysBefore,
       };
 
@@ -100,7 +97,6 @@ class Person {
       year: year,
       gender: Gender.fromCode(j['gender']),
       comment: (j['comment'] ?? '').toString(),
-      remind: j['remind'] as bool? ?? true,
       daysBefore: ((j['daysBefore'] as num?)?.toInt() ?? 0).clamp(0, 365),
     );
   }
