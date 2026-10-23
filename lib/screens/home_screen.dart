@@ -1,0 +1,400 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../models/person.dart';
+import '../services/backup_service.dart';
+import '../services/notification_service.dart';
+import '../services/storage.dart';
+import '../utils/dates.dart';
+import 'edit_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+enum _MenuAction { export, import, test, help }
+
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  List<Person> _people = [];
+  bool _loading = true;
+  bool _notificationsOk = true;
+  bool _exactOk = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _start();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _start() async {
+    await _reload();
+    await NotificationService.requestPermission();
+    await _refresh();
+  }
+
+  /// Перечитать данные, проверить разрешения и «догнать» пропущенные уведомления.
+  Future<void> _refresh() async {
+    await _reload();
+    final n = await NotificationService.notificationsEnabled();
+    final e = await NotificationService.exactAlarmsAllowed();
+    if (mounted) {
+      setState(() {
+        _notificationsOk = n;
+        _exactOk = e;
+      });
+    }
+    await _sync();
+  }
+
+  Future<void> _reload() async {
+    final people = await Storage.loadPeople();
+    if (!mounted) return;
+    setState(() {
+      _people = people;
+      _loading = false;
+    });
+  }
+
+  Future<void> _sync() async {
+    try {
+      await NotificationService.sync();
+    } catch (e) {
+      _snack('Не удалось запланировать уведомления: $e');
+    }
+  }
+
+  Future<void> _persist() async {
+    await Storage.savePeople(_people);
+    await _sync();
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _openEditor([Person? person]) async {
+    final result = await Navigator.push<EditResult>(
+      context,
+      MaterialPageRoute(builder: (_) => EditPersonScreen(person: person)),
+    );
+    if (result == null) return;
+    setState(() {
+      if (result.deleted) {
+        _people.removeWhere((p) => p.id == person!.id);
+      } else {
+        final saved = result.saved!;
+        final i = _people.indexWhere((p) => p.id == saved.id);
+        if (i >= 0) {
+          _people[i] = saved;
+        } else {
+          _people.add(saved);
+        }
+      }
+    });
+    await _persist();
+  }
+
+  Future<void> _export() async {
+    if (_people.isEmpty) {
+      _snack('Список пуст — нечего сохранять');
+      return;
+    }
+    try {
+      final path = await BackupService.export(_people);
+      if (path != null) _snack('Резервная копия сохранена');
+    } catch (e) {
+      _snack('Ошибка экспорта: $e');
+    }
+  }
+
+  Future<void> _import() async {
+    List<Person>? imported;
+    try {
+      imported = await BackupService.pickAndParse();
+    } on FormatException catch (e) {
+      _snack('Ошибка импорта: ${e.message}');
+      return;
+    } catch (e) {
+      _snack('Ошибка импорта: $e');
+      return;
+    }
+    if (imported == null || !mounted) return;
+    if (imported.isEmpty) {
+      _snack('В файле нет записей');
+      return;
+    }
+
+    final mode = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Импорт'),
+        content: Text('В файле записей: ${imported!.length}.\n\n'
+            '«Заменить» — текущий список будет удалён.\n'
+            '«Объединить» — записи будут добавлены, совпадающие обновлены.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Отмена')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'merge'),
+              child: const Text('Объединить')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'replace'),
+              child: const Text('Заменить')),
+        ],
+      ),
+    );
+    if (mode == null) return;
+
+    setState(() {
+      if (mode == 'replace') {
+        _people = List.of(imported!);
+      } else {
+        final byId = {for (final p in _people) p.id: p};
+        for (final p in imported!) {
+          byId[p.id] = p;
+        }
+        _people = byId.values.toList();
+      }
+    });
+    await _persist();
+    _snack('Импортировано: ${imported.length}');
+  }
+
+  void _showHelp() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Надёжность уведомлений'),
+        content: SingleChildScrollView(
+          child: Text(
+            'Уведомления приходят без звука в $kNotifyHour:00.\n\n'
+            'Если телефон был выключен, уведомление появится после включения '
+            '(Android — автоматически в течение нескольких минут; iOS — '
+            'система доставит его сама, а также при открытии приложения).\n\n'
+            'Чтобы ничего не пропустить:\n'
+            '• разрешите уведомления;\n'
+            '• на Android разрешите «Будильники и напоминания»;\n'
+            '• на Xiaomi/Huawei/Samsung и др. отключите оптимизацию батареи '
+            'для приложения и разрешите автозапуск;\n'
+            '• не закрывайте приложение принудительно («Остановить») — '
+            'это отменяет все запланированные напоминания;\n'
+            '• на iOS открывайте приложение хотя бы раз в пару месяцев '
+            '(iOS хранит ограниченное число запланированных уведомлений).',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onMenu(_MenuAction a) async {
+    switch (a) {
+      case _MenuAction.export:
+        await _export();
+      case _MenuAction.import:
+        await _import();
+      case _MenuAction.test:
+        await NotificationService.requestPermission();
+        await NotificationService.showTest();
+      case _MenuAction.help:
+        _showHelp();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final sorted = List.of(_people)
+      ..sort((a, b) {
+        final c = a.daysUntil(now).compareTo(b.daysUntil(now));
+        return c != 0 ? c : a.name.compareTo(b.name);
+      });
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Дни рождения'),
+        actions: [
+          PopupMenuButton<_MenuAction>(
+            onSelected: _onMenu,
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: _MenuAction.export,
+                child: ListTile(
+                    leading: Icon(Icons.upload_file),
+                    title: Text('Экспорт в файл')),
+              ),
+              PopupMenuItem(
+                value: _MenuAction.import,
+                child: ListTile(
+                    leading: Icon(Icons.download),
+                    title: Text('Импорт из файла')),
+              ),
+              PopupMenuItem(
+                value: _MenuAction.test,
+                child: ListTile(
+                    leading: Icon(Icons.notifications_outlined),
+                    title: Text('Тестовое уведомление')),
+              ),
+              PopupMenuItem(
+                value: _MenuAction.help,
+                child: ListTile(
+                    leading: Icon(Icons.help_outline),
+                    title: Text('Надёжность уведомлений')),
+              ),
+            ],
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Добавить',
+        onPressed: () => _openEditor(),
+        child: const Icon(Icons.add),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 88),
+                children: [
+                  if (!_notificationsOk)
+                    _WarningCard(
+                      text: 'Уведомления отключены — напоминания не придут.',
+                      action: 'Разрешить',
+                      onPressed: () async {
+                        await NotificationService.requestPermission();
+                        await _refresh();
+                      },
+                    ),
+                  if (Platform.isAndroid && !_exactOk)
+                    _WarningCard(
+                      text: 'Нет разрешения «Будильники и напоминания» — '
+                          'уведомления могут прийти позже $kNotifyHour:00.',
+                      action: 'Настроить',
+                      onPressed: NotificationService.requestExactAlarms,
+                    ),
+                  if (sorted.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 120),
+                      child: Column(
+                        children: [
+                          Icon(Icons.cake_outlined, size: 72),
+                          SizedBox(height: 12),
+                          Text('Пока никого нет.\nНажмите «+», чтобы добавить.',
+                              textAlign: TextAlign.center),
+                        ],
+                      ),
+                    ),
+                  for (final p in sorted)
+                    _PersonTile(
+                        person: p, now: now, onTap: () => _openEditor(p)),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _WarningCard extends StatelessWidget {
+  final String text;
+  final String action;
+  final VoidCallback onPressed;
+  const _WarningCard(
+      {required this.text, required this.action, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      color: cs.errorContainer,
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            Icon(Icons.warning_amber, color: cs.onErrorContainer),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(text,
+                    style: TextStyle(color: cs.onErrorContainer))),
+            TextButton(onPressed: onPressed, child: Text(action)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PersonTile extends StatelessWidget {
+  final Person person;
+  final DateTime now;
+  final VoidCallback onTap;
+  const _PersonTile(
+      {required this.person, required this.now, required this.onTap});
+
+  String get _initials {
+    final parts = person.name.split(RegExp(r'\s+')).where((s) => s.isNotEmpty);
+    return parts.take(2).map((s) => s[0].toUpperCase()).join();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final days = person.daysUntil(now);
+    final age = person.ageAt(now);
+    final turning = person.turningAge(now);
+    final isToday = days == 0;
+
+    final line1 = age != null
+        ? '${person.dateLabel} · $age ${yearsWord(age)}'
+        : person.dateLabel;
+    final turnText = turning != null ? ' · исполнится $turning' : '';
+    final line2 = isToday
+        ? '🎉 Сегодня!${turning != null ? ' Исполняется $turning' : ''}'
+        : days == 1
+            ? 'Завтра$turnText'
+            : 'Через $days ${daysWord(days)}$turnText';
+
+    return ListTile(
+      onTap: onTap,
+      leading: CircleAvatar(
+        backgroundColor: isToday ? cs.primary : cs.primaryContainer,
+        foregroundColor: isToday ? cs.onPrimary : cs.onPrimaryContainer,
+        child: Text(_initials),
+      ),
+      title: Text(person.name,
+          style: isToday ? const TextStyle(fontWeight: FontWeight.bold) : null),
+      subtitle: Text('$line1\n$line2'),
+      isThreeLine: true,
+      trailing: Icon(
+        person.remind
+            ? Icons.notifications_active_outlined
+            : Icons.notifications_off_outlined,
+        color: person.remind ? cs.primary : cs.outline,
+      ),
+    );
+  }
+}

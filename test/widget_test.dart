@@ -1,0 +1,47 @@
+import 'package:bday_reminder/models/person.dart';
+import 'package:bday_reminder/services/birthday_events.dart';
+import 'package:bday_reminder/utils/dates.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const p = Person(
+      id: 'a', name: 'Иван', day: 15, month: 3, year: 1990, daysBefore: 3);
+
+  test('возраст и ближайший день рождения', () {
+    final now = DateTime(2026, 3, 10, 12);
+    expect(p.ageAt(now), 35);
+    expect(p.turningAge(now), 36);
+    expect(p.daysUntil(now), 5);
+    expect(p.ageAt(DateTime(2026, 3, 15)), 36);
+  });
+
+  test('29 февраля в невисокосный год празднуется 28-го', () {
+    expect(occurrenceIn(2027, 2, 29), DateTime(2027, 2, 28));
+    expect(occurrenceIn(2028, 2, 29), DateTime(2028, 2, 29));
+  });
+
+  test('склонения', () {
+    expect(yearsWord(1), 'год');
+    expect(yearsWord(3), 'года');
+    expect(yearsWord(11), 'лет');
+    expect(yearsWord(21), 'год');
+    expect(daysWord(5), 'дней');
+  });
+
+  test('события: предупреждение и поздравление в 7:00', () {
+    final events = buildEvents([p], DateTime(2026, 3, 1));
+    final first = events.take(2).toList();
+    expect(first[0].kind, EventKind.warning);
+    expect(first[0].fireAt, DateTime(2026, 3, 12, kNotifyHour));
+    expect(first[1].kind, EventKind.birthday);
+    expect(first[1].fireAt, DateTime(2026, 3, 15, kNotifyHour));
+    expect(first[1].texts(first[1].fireAt).body, contains('36 лет'));
+  });
+
+  test('пропущенное поздравление актуально ещё несколько дней', () {
+    final e = buildEvents([p], DateTime(2026, 3, 17))
+        .firstWhere((e) => e.kind == EventKind.birthday);
+    expect(e.birthday, DateTime(2026, 3, 15));
+    expect(e.texts(DateTime(2026, 3, 17)).title, contains('Пропущенный'));
+  });
+}

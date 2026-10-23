@@ -1,0 +1,114 @@
+import 'dart:convert';
+
+import '../models/person.dart';
+import '../utils/dates.dart';
+
+enum EventKind { warning, birthday }
+
+/// Сколько дней после даты ещё показывать пропущенное поздравление.
+const int kMissedBirthdayGraceDays = 3;
+
+/// Стабильный id уведомления из строкового ключа (FNV-1a, 31 бит).
+int notificationIdFor(String key) {
+  var h = 0x811c9dc5;
+  for (final c in utf8.encode(key)) {
+    h ^= c;
+    h = (h * 0x01000193) & 0xffffffff;
+  }
+  return h & 0x7fffffff;
+}
+
+/// Одно конкретное уведомление: предупреждение или поздравление
+/// для определённого дня рождения определённого года.
+class BirthdayEvent {
+  final Person person;
+  final EventKind kind;
+
+  /// Дата дня рождения (без времени).
+  final DateTime birthday;
+
+  /// Момент показа (07:00 локального времени).
+  final DateTime fireAt;
+
+  BirthdayEvent(this.person, this.kind, this.birthday, this.fireAt);
+
+  String get key =>
+      '${person.id}|${kind.name}|${birthday.year}-${birthday.month}-${birthday.day}';
+
+  int get id => notificationIdFor(key);
+
+  /// Имеет ли смысл показывать уведомление в момент [now], если оно опоздало.
+  bool isRelevant(DateTime now) {
+    if (kind == EventKind.warning) return now.isBefore(birthday);
+    final end = DateTime(birthday.year, birthday.month,
+        birthday.day + kMissedBirthdayGraceDays + 1);
+    return now.isBefore(end);
+  }
+
+  /// Заголовок и текст уведомления с точки зрения даты [at].
+  ({String title, String body}) texts(DateTime at) {
+    final name = person.name;
+    final age = person.year == null ? null : birthday.year - person.year!;
+    final dateStr = formatDayMonth(birthday.day, birthday.month);
+    final note =
+        person.comment.trim().isEmpty ? '' : '\n📝 ${person.comment.trim()}';
+
+    if (kind == EventKind.warning) {
+      final days = daysBetween(at, birthday);
+      final when = days <= 1 ? 'Завтра' : 'Через $days ${daysWord(days)}';
+      final what = age != null
+          ? '$name исполнится $age ${yearsWord(age)}'
+          : 'день рождения у $name';
+      return (
+        title: '🎁 Скоро день рождения: $name',
+        body: '$when ($dateStr) $what. Не забудьте подготовить подарок!$note',
+      );
+    }
+
+    final late = daysBetween(birthday, at);
+    if (late <= 0) {
+      return (
+        title: '🎉 Сегодня день рождения!',
+        body: (age != null
+                ? '$name исполняется $age ${yearsWord(age)}. '
+                : 'Сегодня день рождения у $name. ') +
+            'Не забудьте поздравить!$note',
+      );
+    }
+    return (
+      title: '🎉 Пропущенный день рождения',
+      body: '$dateStr был день рождения у $name'
+          '${age != null ? ' — исполнилось $age ${yearsWord(age)}' : ''}. '
+          'Ещё не поздно поздравить!$note',
+    );
+  }
+}
+
+/// Все события вокруг [now]: недавние (для «догоняющих» уведомлений)
+/// и будущие примерно на год вперёд. Отсортированы по времени показа.
+List<BirthdayEvent> buildEvents(List<Person> people, DateTime now) {
+  final horizon = now.add(const Duration(days: 400));
+  final result = <BirthdayEvent>[];
+
+  void add(BirthdayEvent e) {
+    final past = !e.fireAt.isAfter(now);
+    if ((past && e.isRelevant(now)) || (!past && e.fireAt.isBefore(horizon))) {
+      result.add(e);
+    }
+  }
+
+  for (final p in people.where((p) => p.remind)) {
+    for (var y = now.year - 1; y <= now.year + 1; y++) {
+      if (p.year != null && y <= p.year!) continue;
+      final bd = occurrenceIn(y, p.month, p.day);
+      add(BirthdayEvent(p, EventKind.birthday, bd,
+          DateTime(bd.year, bd.month, bd.day, kNotifyHour)));
+      if (p.daysBefore > 0) {
+        add(BirthdayEvent(p, EventKind.warning, bd,
+            DateTime(bd.year, bd.month, bd.day - p.daysBefore, kNotifyHour)));
+      }
+    }
+  }
+  result.sort((a, b) => a.fireAt.compareTo(b.fireAt));
+  return result;
+}
