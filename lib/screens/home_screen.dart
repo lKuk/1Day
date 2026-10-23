@@ -106,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context,
       MaterialPageRoute(
           builder: (_) => EditPersonScreen(
-              person: person, notifyTime: _settings.notifyTimeLabel)),
+              person: person, settings: _settings)),
     );
     if (result == null) return;
     setState(() {

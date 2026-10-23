@@ -64,6 +64,20 @@ String plural(int n, String one, String few, String many) {
 /// Юбилей — каждые 5 лет: 5, 10, … 25, 30, … 50.
 bool isJubilee(int age) => age > 0 && age % 5 == 0;
 
+const _zodiac = [
+  '♑ Козерог', '♒ Водолей', '♓ Рыбы', '♈ Овен', '♉ Телец', '♊ Близнецы',
+  '♋ Рак', '♌ Лев', '♍ Дева', '♎ Весы', '♏ Скорпион', '♐ Стрелец',
+];
+
+/// Последний день месяца, до которого действует «ранний» знак месяца
+/// (январь — Козерог до 19-го, затем Водолей и т.д.).
+const _zodiacCutoff = [19, 18, 20, 19, 20, 20, 22, 22, 22, 22, 21, 21];
+
+/// Знак зодиака с символом, например «♌ Лев».
+String zodiacSign(int day, int month) => day <= _zodiacCutoff[month - 1]
+    ? _zodiac[month - 1]
+    : _zodiac[month % 12];
+
 String yearsWord(int n) => plural(n, 'год', 'года', 'лет');
 
 String daysWord(int n) => plural(n, 'день', 'дня', 'дней');

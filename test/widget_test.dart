@@ -51,6 +51,15 @@ void main() {
     expect(ivan.texts(ivan.fireAt).body, contains('поздравить!'));
   });
 
+  test('знак зодиака', () {
+    expect(zodiacSign(19, 1), '♑ Козерог');
+    expect(zodiacSign(20, 1), '♒ Водолей');
+    expect(zodiacSign(23, 7), '♌ Лев');
+    expect(zodiacSign(29, 2), '♓ Рыбы');
+    expect(zodiacSign(21, 12), '♐ Стрелец');
+    expect(zodiacSign(22, 12), '♑ Козерог');
+  });
+
   test('склонения', () {
     expect(yearsWord(1), 'год');
     expect(yearsWord(3), 'года');

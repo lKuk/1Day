@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/person.dart';
+import '../models/settings.dart';
 import '../utils/dates.dart';
 import '../utils/theme.dart';
 
@@ -19,9 +20,8 @@ class EditResult {
 class EditPersonScreen extends StatefulWidget {
   final Person? person;
 
-  /// Время уведомлений из настроек, для подсказки.
-  final String notifyTime;
-  const EditPersonScreen({super.key, this.person, required this.notifyTime});
+  final AppSettings settings;
+  const EditPersonScreen({super.key, this.person, required this.settings});
 
   @override
   State<EditPersonScreen> createState() => _EditPersonScreenState();
@@ -233,6 +233,17 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                 children: [
                   Text('Дата рождения',
                       style: Theme.of(context).textTheme.titleSmall),
+                  if (widget.settings.showZodiac) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        zodiacSign(_day, _month),
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: theme.colorScheme.primary),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   TextButton.icon(
                     onPressed: _pickFromCalendar,
@@ -325,7 +336,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Напомнить заранее'),
                 subtitle: Text(
-                    'В день рождения уведомление придёт в ${widget.notifyTime} '
+                    'В день рождения уведомление придёт в ${widget.settings.notifyTimeLabel} '
                     'в любом случае'),
                 value: _advance,
                 onChanged: (v) => setState(() => _advance = v),
