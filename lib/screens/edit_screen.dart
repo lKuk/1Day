@@ -247,6 +247,38 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     if (result != null && mounted) setState(() => _gifts = result);
   }
 
+  /// Неподаренные идеи мелкими плашками под сводкой: не больше
+  /// [_maxChips], остальные — «+N».
+  static const _maxChips = 4;
+
+  Widget _giftChips(ThemeData theme) {
+    final ideas = _gifts.where((g) => !g.given).map((g) => g.title).toList();
+    if (ideas.isEmpty) return const SizedBox.shrink();
+    final style = theme.textTheme.labelSmall
+        ?.copyWith(color: theme.colorScheme.onPrimaryContainer);
+    Widget chip(String text) => Container(
+          constraints: const BoxConstraints(maxWidth: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(text,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final t in ideas.take(_maxChips)) chip(t),
+          if (ideas.length > _maxChips) chip('+${ideas.length - _maxChips}'),
+        ],
+      ),
+    );
+  }
+
   /// Сводка: «3 идеи · 1 подарена».
   String get _giftsSummary {
     final given = _gifts.where((g) => g.given).length;
@@ -254,8 +286,6 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     if (_gifts.isEmpty) return 'Пока нет идей';
     return [
       if (active > 0) '$active ${plural(active, 'идея', 'идеи', 'идей')}',
-      if (given > 0)
-        '$given ${plural(given, 'подарена', 'подарены', 'подарено')}',
     ].join(' · ');
   }
 
@@ -484,7 +514,13 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                 child: ListTile(
                   leading: const Icon(Icons.card_giftcard),
                   title: const Text('Идеи подарков'),
-                  subtitle: Text(_giftsSummary),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_giftsSummary),
+                      _giftChips(theme),
+                    ],
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _openGifts,
                 ),
