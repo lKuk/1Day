@@ -2,6 +2,7 @@ import 'package:bday_reminder/models/person.dart';
 import 'package:bday_reminder/models/settings.dart';
 import 'package:bday_reminder/services/birthday_events.dart';
 import 'package:bday_reminder/utils/dates.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -85,6 +86,12 @@ void main() {
     expect(e.fireAt, DateTime(2026, 3, 15, 21, 30));
     expect(AppSettings.fromJson({}).notifyTimeLabel, '7:00');
     expect(AppSettings.fromJson(s.toJson()).notifyTimeLabel, '21:30');
+    expect(AppSettings.fromJson({}).themeMode, ThemeMode.system);
+    expect(
+        AppSettings.fromJson(
+                const AppSettings(themeMode: ThemeMode.dark).toJson())
+            .themeMode,
+        ThemeMode.dark);
   });
 
   test('пропущенное поздравление актуально ещё несколько дней', () {

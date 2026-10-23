@@ -30,6 +30,9 @@ ColorScheme _scheme(Gender? gender, Brightness b) {
   return cs;
 }
 
+/// Выбранная в настройках тема; MaterialApp перестраивается при изменении.
+final themeModeNotifier = ValueNotifier(ThemeMode.system);
+
 /// Общая тема приложения — синяя.
 ThemeData appTheme(Brightness b) =>
     ThemeData(colorScheme: _scheme(Gender.male, b), useMaterial3: true);

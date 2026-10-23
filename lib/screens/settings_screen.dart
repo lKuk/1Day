@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/settings.dart';
 import '../services/storage.dart';
+import '../utils/theme.dart';
 
 /// Экран настроек. Возвращает новые настройки, если они изменились.
 class SettingsScreen extends StatefulWidget {
@@ -27,8 +28,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (picked == null) return;
-    final updated = _settings.copyWith(
-        notifyHour: picked.hour, notifyMinute: picked.minute);
+    await _update(_settings.copyWith(
+        notifyHour: picked.hour, notifyMinute: picked.minute));
+  }
+
+  Future<void> _setTheme(ThemeMode mode) async {
+    themeModeNotifier.value = mode;
+    await _update(_settings.copyWith(themeMode: mode));
+  }
+
+  Future<void> _update(AppSettings updated) async {
     await Storage.saveSettings(updated);
     if (mounted) setState(() => _settings = updated);
   }
@@ -52,6 +61,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: Text(_settings.notifyTimeLabel,
                   style: Theme.of(context).textTheme.titleMedium),
               onTap: _pickTime,
+            ),
+            const ListTile(
+              leading: Icon(Icons.palette_outlined),
+              title: Text('Тема'),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('Системная'),
+                      icon: Icon(Icons.brightness_auto_outlined)),
+                  ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text('Светлая'),
+                      icon: Icon(Icons.light_mode_outlined)),
+                  ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text('Тёмная'),
+                      icon: Icon(Icons.dark_mode_outlined)),
+                ],
+                selected: {_settings.themeMode},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => _setTheme(s.first),
+              ),
             ),
           ],
         ),
