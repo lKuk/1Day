@@ -299,21 +299,20 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              InputDecorator(
-                decoration: InputDecoration(
-                  labelText: 'Знак зодиака',
-                  prefixIcon: SizedBox(
-                    width: 48,
-                    child: Center(
-                      child: Text(zodiac.symbol,
-                          style: TextStyle(
-                              fontSize: 22, color: theme.colorScheme.primary)),
-                    ),
-                  ),
-                  border: const OutlineInputBorder(),
+              // Знак зодиака — просто подпись под датой, не поле ввода.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: Row(
+                  children: [
+                    Text(zodiac.symbol,
+                        style: TextStyle(
+                            fontSize: 15, color: theme.colorScheme.primary)),
+                    const SizedBox(width: 6),
+                    Text(zodiac.name,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant)),
+                  ],
                 ),
-                child: Text(zodiac.name),
               ),
               const SizedBox(height: 16),
               InputDecorator(
