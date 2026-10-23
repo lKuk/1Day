@@ -4,9 +4,11 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -47,24 +49,65 @@ class BirthdayWidgetProvider : HomeWidgetProvider() {
         widgetData: SharedPreferences,
     ) {
         val upcoming = upcoming(widgetData.getString("people", null), LocalDate.now())
-        for (id in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.birthday_widget)
-            views.setOnClickPendingIntent(
-                R.id.widget_root,
-                HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
-            )
-            views.setViewVisibility(
-                R.id.empty, if (upcoming.isEmpty()) View.VISIBLE else View.GONE)
-            rows.forEachIndexed { i, r ->
-                val e = upcoming.getOrNull(i)
-                views.setViewVisibility(r.row, if (e == null) View.GONE else View.VISIBLE)
-                if (e != null) fill(views, r, e)
-            }
-            appWidgetManager.updateAppWidget(id, views)
-        }
+        for (id in appWidgetIds) render(context, appWidgetManager, id, upcoming)
     }
 
-    private fun fill(views: RemoteViews, r: Row, e: Entry) {
+    /** Пользователь изменил размер виджета — перерисовываем под новый размер. */
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val data = HomeWidgetPlugin.getData(context)
+        render(context, appWidgetManager, appWidgetId,
+            upcoming(data.getString("people", null), LocalDate.now()))
+    }
+
+    private fun render(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        id: Int,
+        upcoming: List<Entry>,
+    ) {
+        // Минимальные размеры — это размер в альбомной ориентации,
+        // берём их, чтобы содержимое влезало в обеих ориентациях.
+        val options = appWidgetManager.getAppWidgetOptions(id)
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 170)
+
+        val compact = height < 100
+        val padding = if (compact) 6 else 14
+        val avail = height - 2 * padding
+        val showTitle = avail >= TITLE_DP + ROW_DP
+        val maxRows = ((avail - if (showTitle) TITLE_DP else 0) / ROW_DP).coerceIn(1, 3)
+        // Узкий виджет: «через N дней» переезжает под имя вместо даты.
+        val narrow = width < 200
+
+        val views = RemoteViews(context.packageName, R.layout.birthday_widget)
+        val px = (padding * context.resources.displayMetrics.density).toInt()
+        views.setViewPadding(R.id.widget_root, px, px, px, px)
+        views.setOnClickPendingIntent(
+            R.id.widget_root,
+            HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
+        )
+        views.setViewVisibility(R.id.title, if (showTitle) View.VISIBLE else View.GONE)
+        views.setViewVisibility(
+            R.id.empty, if (upcoming.isEmpty()) View.VISIBLE else View.GONE)
+        rows.forEachIndexed { i, r ->
+            val e = upcoming.getOrNull(i)?.takeIf { i < maxRows }
+            views.setViewVisibility(r.row, if (e == null) View.GONE else View.VISIBLE)
+            if (e != null) fill(views, r, e, narrow)
+            // Первая строка без заголовка — без верхнего отступа.
+            if (i == 0) {
+                val top = if (showTitle) (8 * context.resources.displayMetrics.density).toInt() else 0
+                views.setViewPadding(r.row, 0, top, 0, 0)
+            }
+        }
+        appWidgetManager.updateAppWidget(id, views)
+    }
+
+    private fun fill(views: RemoteViews, r: Row, e: Entry, narrow: Boolean) {
         val color = when (e.gender) {
             "m" -> Color.parseColor("#448AFF")
             "f" -> Color.parseColor("#E5486A")
@@ -79,13 +122,13 @@ class BirthdayWidgetProvider : HomeWidgetProvider() {
         var info = "${e.next.dayOfMonth} ${MONTHS[e.next.monthValue - 1]}"
         if (turning != null) info += " · исполнится $turning"
         if (jubilee) info += " 🎖"
-        views.setTextViewText(r.info, info)
-
         val days = when (e.days) {
             0L -> "Сегодня 🎉"
             1L -> "Завтра"
             else -> "через ${e.days} ${plural(e.days, "день", "дня", "дней")}"
         }
+        views.setTextViewText(r.info, if (narrow) days else info)
+        views.setViewVisibility(r.days, if (narrow) View.GONE else View.VISIBLE)
         views.setTextViewText(r.days, days)
         views.setTextColor(r.days, color)
     }
@@ -114,6 +157,10 @@ class BirthdayWidgetProvider : HomeWidgetProvider() {
     }
 
     companion object {
+        /** Примерная высота заголовка и одной строки, dp. */
+        private const val TITLE_DP = 18
+        private const val ROW_DP = 44
+
         private val MONTHS = listOf(
             "января", "февраля", "марта", "апреля", "мая", "июня",
             "июля", "августа", "сентября", "октября", "ноября", "декабря",
