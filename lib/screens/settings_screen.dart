@@ -27,11 +27,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (picked == null) return;
-    await _update(_settings.copyWith(
-        notifyHour: picked.hour, notifyMinute: picked.minute));
-  }
-
-  Future<void> _update(AppSettings updated) async {
+    final updated = _settings.copyWith(
+        notifyHour: picked.hour, notifyMinute: picked.minute);
     await Storage.saveSettings(updated);
     if (mounted) setState(() => _settings = updated);
   }
@@ -55,13 +52,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: Text(_settings.notifyTimeLabel,
                   style: Theme.of(context).textTheme.titleMedium),
               onTap: _pickTime,
-            ),
-            SwitchListTile(
-              secondary: const Icon(Icons.auto_awesome_outlined),
-              title: const Text('Знак зодиака'),
-              subtitle: const Text('Показывать рядом с датой рождения'),
-              value: _settings.showZodiac,
-              onChanged: (v) => _update(_settings.copyWith(showZodiac: v)),
             ),
           ],
         ),

@@ -78,6 +78,13 @@ String zodiacSign(int day, int month) => day <= _zodiacCutoff[month - 1]
     ? _zodiac[month - 1]
     : _zodiac[month % 12];
 
+/// Знак зодиака по частям: символ и название.
+({String symbol, String name}) zodiacParts(int day, int month) {
+  final s = zodiacSign(day, month);
+  final i = s.indexOf(' ');
+  return (symbol: s.substring(0, i), name: s.substring(i + 1));
+}
+
 String yearsWord(int n) => plural(n, 'год', 'года', 'лет');
 
 String daysWord(int n) => plural(n, 'день', 'дня', 'дней');

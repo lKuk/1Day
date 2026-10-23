@@ -172,6 +172,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   Widget build(BuildContext context) {
     final maxDay = daysInMonth(_month);
     final theme = _theme;
+    final zodiac = zodiacParts(_day, _month);
     return AnimatedTheme(
       data: theme,
       child: Scaffold(
@@ -233,17 +234,6 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                 children: [
                   Text('Дата рождения',
                       style: Theme.of(context).textTheme.titleSmall),
-                  if (widget.settings.showZodiac) ...[
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        zodiacSign(_day, _month),
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium
-                            ?.copyWith(color: theme.colorScheme.primary),
-                      ),
-                    ),
-                  ],
                   const Spacer(),
                   TextButton.icon(
                     onPressed: _pickFromCalendar,
@@ -308,6 +298,22 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Знак зодиака',
+                  prefixIcon: SizedBox(
+                    width: 48,
+                    child: Center(
+                      child: Text(zodiac.symbol,
+                          style: TextStyle(
+                              fontSize: 22, color: theme.colorScheme.primary)),
+                    ),
+                  ),
+                  border: const OutlineInputBorder(),
+                ),
+                child: Text(zodiac.name),
               ),
               const SizedBox(height: 16),
               InputDecorator(
