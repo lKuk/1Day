@@ -20,6 +20,8 @@ import 'widget_service.dart';
 ///    Если время события прошло, а уведомление так и не было показано
 ///    (телефон был выключен, будильник не сработал и т.п.) — оно показывается
 ///    немедленно.
+///
+/// В каждом уведомлении есть кнопка «Напомнить через час» ([_snooze]).
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
@@ -34,18 +36,33 @@ class NotificationService {
   static const _maxScheduled = 60;
   static const _testId = 2147480000;
 
+  static const _snoozeAction = 'snooze';
+  static const _snoozeLabel = 'Напомнить через час';
+  static const _snoozeDelay = Duration(hours: 1);
+  static const _iosCategory = 'birthday';
+  static const _formatVersion = 2;
+
   static Future<void> init() async {
     if (_initialized) return;
     tzdata.initializeTimeZones();
-    const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@drawable/ic_notification'),
+    final settings = InitializationSettings(
+      android: const AndroidInitializationSettings('@drawable/ic_notification'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
         requestSoundPermission: false,
+        notificationCategories: [
+          DarwinNotificationCategory(_iosCategory, actions: [
+            DarwinNotificationAction.plain(_snoozeAction, _snoozeLabel),
+          ]),
+        ],
       ),
     );
-    await _plugin.initialize(settings);
+    await _plugin.initialize(
+      settings,
+      onDidReceiveNotificationResponse: onNotificationResponse,
+      onDidReceiveBackgroundNotificationResponse: onNotificationResponse,
+    );
     await _android?.createNotificationChannel(const AndroidNotificationChannel(
       _channelId,
       _channelName,
@@ -102,6 +119,9 @@ class NotificationService {
           category: AndroidNotificationCategory.reminder,
           visibility: NotificationVisibility.public,
           styleInformation: BigTextStyleInformation(body),
+          actions: const [
+            AndroidNotificationAction(_snoozeAction, _snoozeLabel),
+          ],
         ),
         iOS: const DarwinNotificationDetails(
           presentAlert: true,
@@ -109,13 +129,61 @@ class NotificationService {
           presentList: true,
           presentSound: false,
           presentBadge: false,
+          categoryIdentifier: _iosCategory,
         ),
       );
 
+  /// payload несёт текст, чтобы кнопка «через час» могла повторить
+  /// уведомление (в том числе из фонового isolate, без загрузки данных).
+  static String _payload(String key, String title, String body,
+          {bool snoozed = false}) =>
+      jsonEncode({'k': key, 't': title, 'b': body, if (snoozed) 's': true});
+
+  static Map<String, dynamic>? _parsePayload(String? payload) {
+    if (payload == null) return null;
+    try {
+      final data = jsonDecode(payload);
+      return data is Map<String, dynamic> ? data : null;
+    } catch (_) {
+      return null; // старый формат — просто ключ события
+    }
+  }
+
+  /// Нажатие на уведомление или его кнопку. Вызывается и в фоновом isolate,
+  /// когда приложение закрыто.
+  @pragma('vm:entry-point')
+  static Future<void> onNotificationResponse(NotificationResponse r) async {
+    if (r.actionId == _snoozeAction) await _snooze(r.payload);
+  }
+
+  static Future<void> _snooze(String? payload) async {
+    final p = _parsePayload(payload);
+    if (p == null) return;
+    await init();
+    final key = '${p['k']}';
+    final title = '${p['t']}';
+    final body = '${p['b']}';
+    final mode = await exactAlarmsAllowed()
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+    // Отдельный id: повторное «через час» заменяет предыдущее.
+    await _plugin.zonedSchedule(
+      notificationIdFor('snooze|$key'),
+      title,
+      body,
+      tz.TZDateTime.now(tz.UTC).add(_snoozeDelay),
+      _details(body),
+      androidScheduleMode: mode,
+      payload: _payload(key, title, body, snoozed: true),
+    );
+  }
+
   static Future<void> showTest() async {
     await init();
+    const title = '🎉 Проверка уведомлений';
     const body = 'Так будет выглядеть напоминание: без звука, всплывающим окном.';
-    await _plugin.show(_testId, '🎉 Проверка уведомлений', body, _details(body));
+    await _plugin.show(_testId, title, body, _details(body),
+        payload: _payload('test', title, body));
   }
 
   /// Главная процедура: показать пропущенные и перепланировать будущие.
@@ -133,8 +201,13 @@ class NotificationService {
         (state['shown'] as Map?)?.map((k, v) => MapEntry('$k', (v as num).toInt())) ?? {});
     final scheduled =
         Set<String>.from((state['scheduled'] as List?)?.cast<String>() ?? []);
-    final pending =
-        (await _plugin.pendingNotificationRequests()).map((r) => r.id).toSet();
+    final requests = await _plugin.pendingNotificationRequests();
+    final pending = requests.map((r) => r.id).toSet();
+    // Отложенные кнопкой «через час» не трогаем — их нет среди событий.
+    final snoozed = {
+      for (final r in requests)
+        if (_parsePayload(r.payload)?['s'] == true) r.id,
+    };
 
     final settings = await Storage.loadSettings();
     final events = buildEvents(people, now, settings);
@@ -159,7 +232,8 @@ class NotificationService {
       // Пропущено (или только что добавлено) — показываем сейчас.
       if (pending.contains(e.id)) await _plugin.cancel(e.id);
       final t = e.texts(now);
-      await _plugin.show(e.id, t.title, t.body, _details(t.body), payload: e.key);
+      await _plugin.show(e.id, t.title, t.body, _details(t.body),
+          payload: _payload(e.key, t.title, t.body));
       shown[e.key] = now.millisecondsSinceEpoch;
       justShown.add(e.id);
     }
@@ -172,12 +246,17 @@ class NotificationService {
 
     // Снимаем устаревшие (удалённые люди, изменённые даты). Уже показанные
     // id не трогаем, иначе cancel() уберёт их из шторки.
-    for (final id in pending.difference(futureIds).difference(shownIds)) {
+    for (final id in pending
+        .difference(futureIds)
+        .difference(shownIds)
+        .difference(snoozed)) {
       if (!justShown.contains(id) && id != _testId) await _plugin.cancel(id);
     }
 
-    final signature = notificationIdFor(
-        jsonEncode(people.map((p) => p.toJson()).toList()) +
+    // _formatVersion меняется вместе с видом уведомлений (кнопки, payload),
+    // чтобы уже запланированные пересоздались.
+    final signature = notificationIdFor('$_formatVersion|'
+            '${jsonEncode(people.map((p) => p.toJson()).toList())}' +
             future
                 .map((e) => '${e.key}@${e.fireAt}:${e.texts(e.fireAt).body}')
                 .join(',') +
@@ -202,7 +281,7 @@ class NotificationService {
             tz.TZDateTime.from(e.fireAt.toUtc(), tz.UTC),
             _details(t.body),
             androidScheduleMode: mode,
-            payload: e.key,
+            payload: _payload(e.key, t.title, t.body),
           );
         } catch (_) {}
       }
