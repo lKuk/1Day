@@ -22,7 +22,12 @@ class BirthdayApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     ThemeData theme(Brightness b) {
-      var cs = ColorScheme.fromSeed(seedColor: Colors.pink, brightness: b);
+      // Монохромная тема: акценты чёрно-серые, без розового.
+      var cs = ColorScheme.fromSeed(
+        seedColor: Colors.grey,
+        brightness: b,
+        dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+      );
       if (b == Brightness.light) {
         // Фоны (экраны, шапка, карточки, диалоги, календарь) — чисто белые
         // вместо розоватых оттенков, которые даёт fromSeed.
