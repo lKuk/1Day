@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/person.dart';
 import '../utils/dates.dart';
+import '../utils/theme.dart';
 
 class EditResult {
   final Person? saved;
@@ -32,6 +33,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   late int _day;
   late int _month;
   late bool _remind;
+  Gender? _gender;
 
   bool get _isNew => widget.person == null;
 
@@ -47,6 +49,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     _day = p?.day ?? now.day;
     _month = p?.month ?? now.month;
     _remind = p?.remind ?? true;
+    _gender = p?.gender;
   }
 
   @override
@@ -57,6 +60,12 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     _daysBefore.dispose();
     super.dispose();
   }
+
+  ThemeData get _theme => genderTheme(_gender, Theme.of(context).brightness);
+
+  /// Диалоги открываются из контекста над AnimatedTheme — подкрашиваем их сами.
+  Widget _themed(BuildContext _, Widget? child) =>
+      Theme(data: _theme, child: child!);
 
   /// Год учитывается только когда введены все 4 цифры.
   int? get _yearValue {
@@ -91,6 +100,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
       lastDate: now,
       initialDatePickerMode: DatePickerMode.year,
       helpText: 'Дата рождения',
+      builder: _themed,
     );
     if (picked == null) return;
     setState(() {
@@ -123,6 +133,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
       day: _day,
       month: _month,
       year: _year.text.trim().isEmpty ? null : int.parse(_year.text.trim()),
+      gender: _gender,
       comment: _comment.text.trim(),
       remind: _remind,
       daysBefore: int.tryParse(_daysBefore.text.trim()) ?? 0,
@@ -133,18 +144,20 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   Future<void> _delete() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Удалить запись?'),
-        content: Text(widget.person!.name),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Отмена')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Удалить')),
-        ],
-      ),
+      builder: (ctx) => _themed(
+          ctx,
+          AlertDialog(
+            title: const Text('Удалить запись?'),
+            content: Text(widget.person!.name),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Отмена')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Удалить')),
+            ],
+          )),
     );
     if (ok == true && mounted) {
       Navigator.pop(context, const EditResult.deleted());
@@ -154,160 +167,183 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   @override
   Widget build(BuildContext context) {
     final maxDay = daysInMonth(_month);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isNew ? 'Новый день рождения' : 'Редактирование'),
-        actions: [
-          if (!_isNew)
-            IconButton(
-              tooltip: 'Удалить',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _delete,
-            ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _save,
-        icon: const Icon(Icons.check),
-        label: const Text('Сохранить'),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-          children: [
-            TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'ФИО',
-                prefixIcon: Icon(Icons.person_outline),
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? 'Введите имя' : null,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text('Дата рождения',
-                    style: Theme.of(context).textTheme.titleSmall),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: _pickFromCalendar,
-                  icon: const Icon(Icons.calendar_month),
-                  label: const Text('Календарь'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 84,
-                  child: DropdownButtonFormField<int>(
-                    value: _day,
-                    decoration: const InputDecoration(
-                        labelText: 'День', border: OutlineInputBorder()),
-                    items: [
-                      for (var d = 1; d <= maxDay; d++)
-                        DropdownMenuItem(value: d, child: Text('$d')),
-                    ],
-                    onChanged: (v) => setState(() => _day = v!),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    value: _month,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                        labelText: 'Месяц', border: OutlineInputBorder()),
-                    items: [
-                      for (var m = 1; m <= 12; m++)
-                        DropdownMenuItem(
-                            value: m, child: Text(monthsNominative[m - 1])),
-                    ],
-                    onChanged: (v) => setState(() {
-                      _month = v!;
-                      _day = _day.clamp(1, daysInMonth(_month));
-                    }),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 96,
-                  child: TextFormField(
-                    controller: _year,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(4),
-                    ],
-                    decoration: const InputDecoration(
-                      labelText: 'Год',
-                      hintText: 'необяз.',
-                      border: OutlineInputBorder(),
-                    ),
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: _validateYear,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Возраст (рассчитывается автоматически)',
-                prefixIcon: Icon(Icons.cake_outlined),
-                border: OutlineInputBorder(),
-              ),
-              child: Text(_agePreview()),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _comment,
-              minLines: 2,
-              maxLines: 6,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Комментарий',
-                hintText: 'Идеи подарков, пожелания, заметки…',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Напоминание'),
-              subtitle: Text(_remind
-                  ? 'Уведомление в $kNotifyHour:00 в день рождения'
-                  : 'Уведомления выключены'),
-              value: _remind,
-              onChanged: (v) => setState(() => _remind = v),
-            ),
-            if (_remind)
-              TextFormField(
-                controller: _daysBefore,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Напомнить заранее за',
-                  suffixText: 'дн.',
-                  helperText: '0 — без предварительного напоминания',
-                  prefixIcon: Icon(Icons.card_giftcard),
-                  border: OutlineInputBorder(),
-                ),
-                validator: (v) {
-                  final n = int.tryParse((v ?? '').trim());
-                  if (n == null || n < 0 || n > 90) return 'От 0 до 90';
-                  return null;
-                },
+    final theme = _theme;
+    return AnimatedTheme(
+      data: theme,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: theme.colorScheme.primaryContainer,
+          foregroundColor: theme.colorScheme.onPrimaryContainer,
+          title: Text(_isNew ? 'Новый день рождения' : 'Редактирование'),
+          actions: [
+            if (!_isNew)
+              IconButton(
+                tooltip: 'Удалить',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: _delete,
               ),
           ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _save,
+          icon: const Icon(Icons.check),
+          label: const Text('Сохранить'),
+        ),
+        body: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+            children: [
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'ФИО',
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v ?? '').trim().isEmpty ? 'Введите имя' : null,
+              ),
+              const SizedBox(height: 16),
+              SegmentedButton<Gender?>(
+                segments: const [
+                  ButtonSegment(
+                      value: Gender.male,
+                      label: Text('М'),
+                      icon: Icon(Icons.male)),
+                  ButtonSegment(
+                      value: Gender.female,
+                      label: Text('Ж'),
+                      icon: Icon(Icons.female)),
+                  ButtonSegment(value: null, label: Text('Не указан')),
+                ],
+                selected: {_gender},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => setState(() => _gender = s.first),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Text('Дата рождения',
+                      style: Theme.of(context).textTheme.titleSmall),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: _pickFromCalendar,
+                    icon: const Icon(Icons.calendar_month),
+                    label: const Text('Календарь'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 84,
+                    child: DropdownButtonFormField<int>(
+                      value: _day,
+                      decoration: const InputDecoration(
+                          labelText: 'День', border: OutlineInputBorder()),
+                      items: [
+                        for (var d = 1; d <= maxDay; d++)
+                          DropdownMenuItem(value: d, child: Text('$d')),
+                      ],
+                      onChanged: (v) => setState(() => _day = v!),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      value: _month,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                          labelText: 'Месяц', border: OutlineInputBorder()),
+                      items: [
+                        for (var m = 1; m <= 12; m++)
+                          DropdownMenuItem(
+                              value: m, child: Text(monthsNominative[m - 1])),
+                      ],
+                      onChanged: (v) => setState(() {
+                        _month = v!;
+                        _day = _day.clamp(1, daysInMonth(_month));
+                      }),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 96,
+                    child: TextFormField(
+                      controller: _year,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(4),
+                      ],
+                      decoration: const InputDecoration(
+                        labelText: 'Год',
+                        hintText: 'необяз.',
+                        border: OutlineInputBorder(),
+                      ),
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      validator: _validateYear,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Возраст (рассчитывается автоматически)',
+                  prefixIcon: Icon(Icons.cake_outlined),
+                  border: OutlineInputBorder(),
+                ),
+                child: Text(_agePreview()),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _comment,
+                minLines: 2,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Комментарий',
+                  hintText: 'Идеи подарков, пожелания, заметки…',
+                  alignLabelWithHint: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Напоминание'),
+                subtitle: Text(_remind
+                    ? 'Уведомление в $kNotifyHour:00 в день рождения'
+                    : 'Уведомления выключены'),
+                value: _remind,
+                onChanged: (v) => setState(() => _remind = v),
+              ),
+              if (_remind)
+                TextFormField(
+                  controller: _daysBefore,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Напомнить заранее за',
+                    suffixText: 'дн.',
+                    helperText: '0 — без предварительного напоминания',
+                    prefixIcon: Icon(Icons.card_giftcard),
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) {
+                    final n = int.tryParse((v ?? '').trim());
+                    if (n == null || n < 0 || n > 90) return 'От 0 до 90';
+                    return null;
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );

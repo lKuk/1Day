@@ -20,6 +20,15 @@ void main() {
     expect(occurrenceIn(2028, 2, 29), DateTime(2028, 2, 29));
   });
 
+  test('пол сохраняется в JSON, старые записи без пола читаются', () {
+    const f = Person(
+        id: 'b', name: 'Анна', day: 1, month: 2, gender: Gender.female);
+    expect(Person.fromJson(f.toJson()).gender, Gender.female);
+    expect(Person.fromJson(p.toJson()).gender, isNull);
+    expect(
+        Person.fromJson({'name': 'Пётр', 'day': 1, 'month': 1}).gender, isNull);
+  });
+
   test('склонения', () {
     expect(yearsWord(1), 'год');
     expect(yearsWord(3), 'года');

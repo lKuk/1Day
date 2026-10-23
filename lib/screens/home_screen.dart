@@ -7,6 +7,7 @@ import '../services/backup_service.dart';
 import '../services/notification_service.dart';
 import '../services/storage.dart';
 import '../utils/dates.dart';
+import '../utils/theme.dart';
 import 'edit_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -362,7 +363,8 @@ class _PersonTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = genderTheme(person.gender, Theme.of(context).brightness);
+    final cs = theme.colorScheme;
     final days = person.daysUntil(now);
     final age = person.ageAt(now);
     final turning = person.turningAge(now);
@@ -378,22 +380,33 @@ class _PersonTile extends StatelessWidget {
             ? 'Завтра$turnText'
             : 'Через $days ${daysWord(days)}$turnText';
 
-    return ListTile(
-      onTap: onTap,
-      leading: CircleAvatar(
-        backgroundColor: isToday ? cs.primary : cs.primaryContainer,
-        foregroundColor: isToday ? cs.onPrimary : cs.onPrimaryContainer,
-        child: Text(_initials),
-      ),
-      title: Text(person.name,
-          style: isToday ? const TextStyle(fontWeight: FontWeight.bold) : null),
-      subtitle: Text('$line1\n$line2'),
-      isThreeLine: true,
-      trailing: Icon(
-        person.remind
-            ? Icons.notifications_active_outlined
-            : Icons.notifications_off_outlined,
-        color: person.remind ? cs.primary : cs.outline,
+    return Theme(
+      data: theme,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+        child: ListTile(
+          onTap: onTap,
+          tileColor: cs.primaryContainer.withValues(alpha: 0.35),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          leading: CircleAvatar(
+            backgroundColor: isToday ? cs.primary : cs.primaryContainer,
+            foregroundColor: isToday ? cs.onPrimary : cs.onPrimaryContainer,
+            child: Text(_initials),
+          ),
+          title: Text(person.name,
+              style: isToday
+                  ? const TextStyle(fontWeight: FontWeight.bold)
+                  : null),
+          subtitle: Text('$line1\n$line2'),
+          isThreeLine: true,
+          trailing: Icon(
+            person.remind
+                ? Icons.notifications_active_outlined
+                : Icons.notifications_off_outlined,
+            color: person.remind ? cs.primary : cs.outline,
+          ),
+        ),
       ),
     );
   }

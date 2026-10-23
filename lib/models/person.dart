@@ -2,6 +2,22 @@ import 'dart:math';
 
 import '../utils/dates.dart';
 
+/// Пол необязателен; от него зависит цвет записи.
+enum Gender {
+  male('m'),
+  female('f');
+
+  final String code;
+  const Gender(this.code);
+
+  static Gender? fromCode(Object? c) {
+    for (final g in values) {
+      if (g.code == c) return g;
+    }
+    return null;
+  }
+}
+
 class Person {
   final String id;
   final String name;
@@ -10,6 +26,7 @@ class Person {
 
   /// Год рождения необязателен.
   final int? year;
+  final Gender? gender;
   final String comment;
   final bool remind;
 
@@ -22,6 +39,7 @@ class Person {
     required this.day,
     required this.month,
     this.year,
+    this.gender,
     this.comment = '',
     this.remind = true,
     this.daysBefore = 0,
@@ -52,6 +70,7 @@ class Person {
         'day': day,
         'month': month,
         'year': year,
+        'gender': gender?.code,
         'comment': comment,
         'remind': remind,
         'daysBefore': daysBefore,
@@ -79,6 +98,7 @@ class Person {
       day: day,
       month: month,
       year: year,
+      gender: Gender.fromCode(j['gender']),
       comment: (j['comment'] ?? '').toString(),
       remind: j['remind'] as bool? ?? true,
       daysBefore: ((j['daysBefore'] as num?)?.toInt() ?? 0).clamp(0, 365),
