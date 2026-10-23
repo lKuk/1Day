@@ -171,7 +171,7 @@ class NotificationService {
 
     final signature = notificationIdFor(
         jsonEncode(people.map((p) => p.toJson()).toList()) +
-            future.map((e) => e.key).join(',') +
+            future.map((e) => '${e.key}:${e.texts(e.fireAt).body}').join(',') +
             '${await exactAlarmsAllowed()}');
     final upToDate = state['signature'] == signature &&
         futureIds.every(pending.contains);

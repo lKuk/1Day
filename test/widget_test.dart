@@ -21,12 +21,33 @@ void main() {
   });
 
   test('пол сохраняется в JSON, старые записи без пола читаются', () {
-    const f = Person(
-        id: 'b', name: 'Анна', day: 1, month: 2, gender: Gender.female);
+    const f =
+        Person(id: 'b', name: 'Анна', day: 1, month: 2, gender: Gender.female);
     expect(Person.fromJson(f.toJson()).gender, Gender.female);
     expect(Person.fromJson(p.toJson()).gender, isNull);
     expect(
         Person.fromJson({'name': 'Пётр', 'day': 1, 'month': 1}).gender, isNull);
+  });
+
+  test('юбилей и местоимения в уведомлениях', () {
+    expect(isJubilee(50), isTrue);
+    expect(isJubilee(51), isFalse);
+    const anna = Person(
+        id: 'c',
+        name: 'Анна',
+        day: 15,
+        month: 3,
+        year: 1976,
+        gender: Gender.female);
+    final e = buildEvents([anna], DateTime(2026, 3, 1))
+        .firstWhere((e) => e.kind == EventKind.birthday);
+    final t = e.texts(e.fireAt);
+    expect(t.title, contains('юбилей'));
+    expect(t.body, contains('поздравить её!'));
+    // Без пола — без местоимения.
+    final ivan = buildEvents([p], DateTime(2026, 3, 1))
+        .firstWhere((e) => e.kind == EventKind.birthday);
+    expect(ivan.texts(ivan.fireAt).body, contains('поздравить!'));
   });
 
   test('склонения', () {

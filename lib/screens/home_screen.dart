@@ -24,6 +24,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _loading = true;
   bool _notificationsOk = true;
   bool _exactOk = true;
+  bool _searching = false;
+  String _query = '';
+  final _search = TextEditingController();
 
   @override
   void initState() {
@@ -35,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _search.dispose();
     super.dispose();
   }
 
@@ -211,6 +215,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  void _closeSearch() => setState(() {
+        _searching = false;
+        _query = '';
+        _search.clear();
+      });
+
   Future<void> _onMenu(_MenuAction a) async {
     switch (a) {
       case _MenuAction.export:
@@ -233,88 +243,148 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final c = a.daysUntil(now).compareTo(b.daysUntil(now));
         return c != 0 ? c : a.name.compareTo(b.name);
       });
+    final visible = _query.isEmpty
+        ? sorted
+        : sorted.where((p) => p.name.toLowerCase().contains(_query)).toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Дни рождения'),
-        actions: [
-          PopupMenuButton<_MenuAction>(
-            onSelected: _onMenu,
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: _MenuAction.export,
-                child: ListTile(
-                    leading: Icon(Icons.upload_file),
-                    title: Text('Экспорт в файл')),
+    /// Заголовок раздела: месяц ближайшего дня рождения (с годом, если не текущий).
+    String monthOf(Person p) {
+      final d = p.nextBirthday(now);
+      final m = monthsNominative[d.month - 1];
+      return d.year == now.year ? m : '$m ${d.year}';
+    }
+
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _searching
+              ? IconButton(
+                  tooltip: 'Закрыть поиск',
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: _closeSearch,
+                )
+              : null,
+          title: _searching
+              ? TextField(
+                  controller: _search,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    hintText: 'Поиск по имени',
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (v) =>
+                      setState(() => _query = v.trim().toLowerCase()),
+                )
+              : const Text('Дни рождения'),
+          actions: [
+            if (_searching && _query.isNotEmpty)
+              IconButton(
+                tooltip: 'Очистить',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() {
+                  _query = '';
+                  _search.clear();
+                }),
               ),
-              PopupMenuItem(
-                value: _MenuAction.import,
-                child: ListTile(
-                    leading: Icon(Icons.download),
-                    title: Text('Импорт из файла')),
+            if (!_searching)
+              IconButton(
+                tooltip: 'Поиск',
+                icon: const Icon(Icons.search),
+                onPressed: () => setState(() => _searching = true),
               ),
-              PopupMenuItem(
-                value: _MenuAction.test,
-                child: ListTile(
-                    leading: Icon(Icons.notifications_outlined),
-                    title: Text('Тестовое уведомление')),
-              ),
-              PopupMenuItem(
-                value: _MenuAction.help,
-                child: ListTile(
-                    leading: Icon(Icons.help_outline),
-                    title: Text('Надёжность уведомлений')),
-              ),
-            ],
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Добавить',
-        onPressed: () => _openEditor(),
-        child: const Icon(Icons.add),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 88),
-                children: [
-                  if (!_notificationsOk)
-                    _WarningCard(
-                      text: 'Уведомления отключены — напоминания не придут.',
-                      action: 'Разрешить',
-                      onPressed: () async {
-                        await NotificationService.requestPermission();
-                        await _refresh();
-                      },
-                    ),
-                  if (Platform.isAndroid && !_exactOk)
-                    _WarningCard(
-                      text: 'Нет разрешения «Будильники и напоминания» — '
-                          'уведомления могут прийти позже $kNotifyHour:00.',
-                      action: 'Настроить',
-                      onPressed: NotificationService.requestExactAlarms,
-                    ),
-                  if (sorted.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 120),
-                      child: Column(
-                        children: [
-                          Icon(Icons.cake_outlined, size: 72),
-                          SizedBox(height: 12),
-                          Text('Пока никого нет.\nНажмите «+», чтобы добавить.',
-                              textAlign: TextAlign.center),
-                        ],
-                      ),
-                    ),
-                  for (final p in sorted)
-                    _PersonTile(
-                        person: p, now: now, onTap: () => _openEditor(p)),
-                ],
-              ),
+            PopupMenuButton<_MenuAction>(
+              onSelected: _onMenu,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: _MenuAction.export,
+                  child: ListTile(
+                      leading: Icon(Icons.upload_file),
+                      title: Text('Экспорт в файл')),
+                ),
+                PopupMenuItem(
+                  value: _MenuAction.import,
+                  child: ListTile(
+                      leading: Icon(Icons.download),
+                      title: Text('Импорт из файла')),
+                ),
+                PopupMenuItem(
+                  value: _MenuAction.test,
+                  child: ListTile(
+                      leading: Icon(Icons.notifications_outlined),
+                      title: Text('Тестовое уведомление')),
+                ),
+                PopupMenuItem(
+                  value: _MenuAction.help,
+                  child: ListTile(
+                      leading: Icon(Icons.help_outline),
+                      title: Text('Надёжность уведомлений')),
+                ),
+              ],
             ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          tooltip: 'Добавить',
+          onPressed: () => _openEditor(),
+          child: const Icon(Icons.add),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 88),
+                  children: [
+                    if (!_notificationsOk)
+                      _WarningCard(
+                        text: 'Уведомления отключены — напоминания не придут.',
+                        action: 'Разрешить',
+                        onPressed: () async {
+                          await NotificationService.requestPermission();
+                          await _refresh();
+                        },
+                      ),
+                    if (Platform.isAndroid && !_exactOk)
+                      _WarningCard(
+                        text: 'Нет разрешения «Будильники и напоминания» — '
+                            'уведомления могут прийти позже $kNotifyHour:00.',
+                        action: 'Настроить',
+                        onPressed: NotificationService.requestExactAlarms,
+                      ),
+                    if (sorted.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 120),
+                        child: Column(
+                          children: [
+                            Icon(Icons.cake_outlined, size: 72),
+                            SizedBox(height: 12),
+                            Text(
+                                'Пока никого нет.\nНажмите «+», чтобы добавить.',
+                                textAlign: TextAlign.center),
+                          ],
+                        ),
+                      ),
+                    if (sorted.isNotEmpty && visible.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 120),
+                        child: Text('Никого не найдено',
+                            textAlign: TextAlign.center),
+                      ),
+                    for (final (i, p) in visible.indexed) ...[
+                      if (i == 0 || monthOf(visible[i - 1]) != monthOf(p))
+                        _MonthHeader(monthOf(p)),
+                      _PersonTile(
+                          person: p, now: now, onTap: () => _openEditor(p)),
+                    ],
+                  ],
+                ),
+              ),
+      ),
     );
   }
 }
@@ -349,6 +419,22 @@ class _WarningCard extends StatelessWidget {
   }
 }
 
+class _MonthHeader extends StatelessWidget {
+  final String label;
+  const _MonthHeader(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(label,
+          style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
 class _PersonTile extends StatelessWidget {
   final Person person;
   final DateTime now;
@@ -373,9 +459,10 @@ class _PersonTile extends StatelessWidget {
     final line1 = age != null
         ? '${person.dateLabel} · $age ${yearsWord(age)}'
         : person.dateLabel;
-    final turnText = turning != null ? ' · исполнится $turning' : '';
+    final jubilee = turning != null && isJubilee(turning) ? ' — юбилей 🎖' : '';
+    final turnText = turning != null ? ' · исполнится $turning$jubilee' : '';
     final line2 = isToday
-        ? '🎉 Сегодня!${turning != null ? ' Исполняется $turning' : ''}'
+        ? '🎉 Сегодня!${turning != null ? ' Исполняется $turning$jubilee' : ''}'
         : days == 1
             ? 'Завтра$turnText'
             : 'Через $days ${daysWord(days)}$turnText';

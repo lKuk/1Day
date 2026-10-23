@@ -121,8 +121,9 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     final turning = p.turningAge(now)!;
     final days = p.daysUntil(now);
     final base = '$age ${yearsWord(age)}';
-    if (days == 0) return '$base — сегодня день рождения! 🎉';
-    return '$base · через $days ${daysWord(days)} исполнится $turning';
+    final jubilee = isJubilee(turning) ? ' — юбилей 🎖' : '';
+    if (days == 0) return '$base — сегодня день рождения!$jubilee 🎉';
+    return '$base · через $days ${daysWord(days)} исполнится $turning$jubilee';
   }
 
   void _save() {

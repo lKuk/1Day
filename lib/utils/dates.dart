@@ -58,6 +58,9 @@ String plural(int n, String one, String few, String many) {
   return many;
 }
 
+/// Юбилей — каждые 5 лет: 5, 10, … 25, 30, … 50.
+bool isJubilee(int age) => age > 0 && age % 5 == 0;
+
 String yearsWord(int n) => plural(n, 'год', 'года', 'лет');
 
 String daysWord(int n) => plural(n, 'день', 'дня', 'дней');

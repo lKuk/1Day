@@ -52,34 +52,43 @@ class BirthdayEvent {
     final dateStr = formatDayMonth(birthday.day, birthday.month);
     final note =
         person.comment.trim().isEmpty ? '' : '\n📝 ${person.comment.trim()}';
+    final jubilee = age != null && isJubilee(age);
+    final occasion = jubilee ? 'юбилей' : 'день рождения';
+    // «поздравить его/её», «подготовить ему/ей подарок»; без пола — без местоимения.
+    final (him, toHim) = switch (person.gender) {
+      Gender.male => (' его', ' ему'),
+      Gender.female => (' её', ' ей'),
+      null => ('', ''),
+    };
 
     if (kind == EventKind.warning) {
       final days = daysBetween(at, birthday);
       final when = days <= 1 ? 'Завтра' : 'Через $days ${daysWord(days)}';
       final what = age != null
-          ? '$name исполнится $age ${yearsWord(age)}'
+          ? '$name исполнится $age ${yearsWord(age)}${jubilee ? ' — юбилей!' : ''}'
           : 'день рождения у $name';
       return (
-        title: '🎁 Скоро день рождения: $name',
-        body: '$when ($dateStr) $what. Не забудьте подготовить подарок!$note',
+        title: '🎁 Скоро $occasion: $name',
+        body: '$when ($dateStr) $what. '
+            'Не забудьте подготовить$toHim подарок!$note',
       );
     }
 
     final late = daysBetween(birthday, at);
     if (late <= 0) {
       return (
-        title: '🎉 Сегодня день рождения!',
+        title: jubilee ? '🎖 Сегодня юбилей!' : '🎉 Сегодня день рождения!',
         body: (age != null
                 ? '$name исполняется $age ${yearsWord(age)}. '
                 : 'Сегодня день рождения у $name. ') +
-            'Не забудьте поздравить!$note',
+            'Не забудьте поздравить$him!$note',
       );
     }
     return (
-      title: '🎉 Пропущенный день рождения',
-      body: '$dateStr был день рождения у $name'
+      title: '🎉 Пропущенный $occasion',
+      body: '$dateStr был $occasion у $name'
           '${age != null ? ' — исполнилось $age ${yearsWord(age)}' : ''}. '
-          'Ещё не поздно поздравить!$note',
+          'Ещё не поздно поздравить$him!$note',
     );
   }
 }
