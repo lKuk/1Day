@@ -172,8 +172,10 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
       data: theme,
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: theme.colorScheme.primaryContainer,
-          foregroundColor: theme.colorScheme.onPrimaryContainer,
+          backgroundColor:
+              _gender == null ? null : theme.colorScheme.primaryContainer,
+          foregroundColor:
+              _gender == null ? null : theme.colorScheme.onPrimaryContainer,
           title: Text(_isNew ? 'Новый день рождения' : 'Редактирование'),
           actions: [
             if (!_isNew)

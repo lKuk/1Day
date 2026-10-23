@@ -386,7 +386,10 @@ class _PersonTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
         child: ListTile(
           onTap: onTap,
-          tileColor: cs.primaryContainer.withValues(alpha: 0.35),
+          // Без пола — обычная запись без подложки, как раньше.
+          tileColor: person.gender == null
+              ? null
+              : cs.primaryContainer.withValues(alpha: 0.35),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           leading: CircleAvatar(
