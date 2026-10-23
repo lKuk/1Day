@@ -53,6 +53,9 @@ class BirthdayEvent {
     final dateStr = formatDayMonth(birthday.day, birthday.month);
     final note =
         person.comment.trim().isEmpty ? '' : '\n📝 ${person.comment.trim()}';
+    final ideas = person.gifts.where((g) => !g.given).map((g) => g.title);
+    final giftNote =
+        ideas.isEmpty ? '' : '\n💡 Идеи подарков: ${ideas.join(', ')}';
     final jubilee = age != null && isJubilee(age);
     final occasion = jubilee ? 'юбилей' : 'день рождения';
     // «поздравить его/её», «подготовить ему/ей подарок»; без пола — без местоимения.
@@ -82,7 +85,7 @@ class BirthdayEvent {
       return (
         title: '🎁 Скоро $occasion: $name',
         body: '$when ($dateStr) $what. '
-            'Не забудьте подготовить$toHim подарок!$note',
+            'Не забудьте подготовить$toHim подарок!$giftNote$note',
       );
     }
 

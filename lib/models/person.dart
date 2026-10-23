@@ -19,6 +19,28 @@ enum Gender {
   }
 }
 
+/// Идея подарка. [givenYear] — год, когда подарено (null — ещё не подарено).
+class Gift {
+  final String title;
+  final int? givenYear;
+
+  const Gift(this.title, {this.givenYear});
+
+  bool get given => givenYear != null;
+
+  Gift toggled(DateTime now) => Gift(title, givenYear: given ? null : now.year);
+
+  Map<String, dynamic> toJson() =>
+      {'t': title, if (givenYear != null) 'y': givenYear};
+
+  static Gift? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final title = (j['t'] ?? '').toString().trim();
+    if (title.isEmpty) return null;
+    return Gift(title, givenYear: (j['y'] as num?)?.toInt());
+  }
+}
+
 class Person {
   final String id;
   final String name;
@@ -35,6 +57,9 @@ class Person {
   final String? nameDative;
   final String comment;
 
+  /// Идеи подарков.
+  final List<Gift> gifts;
+
   /// За сколько дней предупредить заранее (0 — не предупреждать).
   final int daysBefore;
 
@@ -48,6 +73,7 @@ class Person {
     this.nameGenitive,
     this.nameDative,
     this.comment = '',
+    this.gifts = const [],
     this.daysBefore = 0,
   });
 
@@ -86,6 +112,7 @@ class Person {
         if (nameGenitive != null) 'nameGen': nameGenitive,
         if (nameDative != null) 'nameDat': nameDative,
         'comment': comment,
+        if (gifts.isNotEmpty) 'gifts': gifts.map((g) => g.toJson()).toList(),
         'daysBefore': daysBefore,
       };
 
@@ -115,6 +142,10 @@ class Person {
       nameGenitive: _optString(j['nameGen']),
       nameDative: _optString(j['nameDat']),
       comment: (j['comment'] ?? '').toString(),
+      gifts: [
+        for (final g in (j['gifts'] as List?) ?? const [])
+          if (Gift.fromJson(g) case final gift?) gift,
+      ],
       daysBefore: ((j['daysBefore'] as num?)?.toInt() ?? 0).clamp(0, 365),
     );
   }

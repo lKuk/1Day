@@ -33,6 +33,8 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   late final TextEditingController _name;
   late final TextEditingController _year;
   late final TextEditingController _comment;
+  final _newGift = TextEditingController();
+  late List<Gift> _gifts;
   late final TextEditingController _daysBefore;
   late int _day;
   late int _month;
@@ -53,6 +55,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     _name = TextEditingController(text: p?.name ?? '');
     _year = TextEditingController(text: p?.year?.toString() ?? '');
     _comment = TextEditingController(text: p?.comment ?? '');
+    _gifts = List.of(p?.gifts ?? const <Gift>[]);
     final before = p?.daysBefore ?? 3;
     _daysBefore = TextEditingController(text: '${before > 0 ? before : 3}');
     _day = p?.day ?? now.day;
@@ -68,6 +71,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     _name.dispose();
     _year.dispose();
     _comment.dispose();
+    _newGift.dispose();
     _daysBefore.dispose();
     super.dispose();
   }
@@ -139,6 +143,9 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    // Вписанная, но не добавленная «+» идея не теряется.
+    final pending = _newGift.text.trim();
+    if (pending.isNotEmpty) _gifts.add(Gift(pending));
     final person = Person(
       id: widget.person?.id ?? Person.newId(),
       name: _name.text.trim(),
@@ -149,6 +156,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
       nameGenitive: _nameGen,
       nameDative: _nameDat,
       comment: _comment.text.trim(),
+      gifts: _gifts,
       daysBefore: _advance ? int.tryParse(_daysBefore.text.trim()) ?? 0 : 0,
     );
     Navigator.pop(context, EditResult.saved(person));
@@ -252,6 +260,80 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     }
     gen.dispose();
     dat.dispose();
+  }
+
+  void _addGift() {
+    final t = _newGift.text.trim();
+    if (t.isEmpty) return;
+    setState(() => _gifts.add(Gift(t)));
+    _newGift.clear();
+  }
+
+  /// Идеи подарков: сначала неподаренные, подаренные — зачёркнутые, внизу.
+  Widget _giftsSection(ThemeData theme) {
+    final order = [
+      for (var i = 0; i < _gifts.length; i++)
+        if (!_gifts[i].given) i,
+      for (var i = 0; i < _gifts.length; i++)
+        if (_gifts[i].given) i,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Идеи подарков', style: theme.textTheme.titleSmall),
+        for (final i in order)
+          Row(
+            children: [
+              Checkbox(
+                value: _gifts[i].given,
+                onChanged: (_) => setState(
+                    () => _gifts[i] = _gifts[i].toggled(DateTime.now())),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _gifts[i].title,
+                      style: _gifts[i].given
+                          ? TextStyle(
+                              decoration: TextDecoration.lineThrough,
+                              color: theme.colorScheme.onSurfaceVariant)
+                          : null,
+                    ),
+                    if (_gifts[i].given)
+                      Text('подарено в ${_gifts[i].givenYear}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Удалить идею',
+                icon: const Icon(Icons.close, size: 20),
+                onPressed: () => setState(() => _gifts.removeAt(i)),
+              ),
+            ],
+          ),
+        const SizedBox(height: 4),
+        TextField(
+          controller: _newGift,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            hintText: 'Добавить идею подарка',
+            prefixIcon: const Icon(Icons.card_giftcard),
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              tooltip: 'Добавить',
+              icon: const Icon(Icons.add),
+              onPressed: _addGift,
+            ),
+          ),
+          onSubmitted: (_) => _addGift(),
+        ),
+      ],
+    );
   }
 
   Future<void> _delete() async {
@@ -446,11 +528,13 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
                   labelText: 'Комментарий',
-                  hintText: 'Идеи подарков, пожелания, заметки…',
+                  hintText: 'Пожелания, заметки…',
                   alignLabelWithHint: true,
                   border: OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 16),
+              _giftsSection(theme),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

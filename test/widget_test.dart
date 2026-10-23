@@ -61,6 +61,28 @@ void main() {
     expect(zodiacSign(22, 12), '♑ Козерог');
   });
 
+  test('идеи подарков: сохранение и подсказка в напоминании', () {
+    final g = Person(
+        id: 'g',
+        name: 'Анна',
+        day: 15,
+        month: 3,
+        gender: Gender.female,
+        daysBefore: 3,
+        gifts: [
+          const Gift('Книга'),
+          const Gift('Шарф').toggled(DateTime(2025))
+        ]);
+    final restored = Person.fromJson(g.toJson());
+    expect(restored.gifts.map((x) => x.title), ['Книга', 'Шарф']);
+    expect(restored.gifts[1].givenYear, 2025);
+    final e = buildEvents([g], DateTime(2026, 3, 1))
+        .firstWhere((e) => e.kind == EventKind.warning);
+    final body = e.texts(e.fireAt).body;
+    expect(body, contains('Идеи подарков: Книга'));
+    expect(body, isNot(contains('Шарф')));
+  });
+
   test('склонения', () {
     expect(yearsWord(1), 'год');
     expect(yearsWord(3), 'года');
