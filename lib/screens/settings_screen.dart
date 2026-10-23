@@ -104,6 +104,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+            SwitchListTile(
+              secondary: const Icon(Icons.notes),
+              title: const Text('Комментарии'),
+              subtitle: const Text(
+                  'Поле «Комментарий» в записи и текст комментария в уведомлениях'),
+              value: _settings.useComments,
+              onChanged: (v) => _update(_settings.copyWith(useComments: v)),
+            ),
             const Divider(),
             const ListTile(
               leading: Icon(Icons.palette_outlined),

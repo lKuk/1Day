@@ -169,38 +169,6 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   String? _autoDecline(NameCase c) =>
       declineName(_name.text.trim(), _gender, c);
 
-  /// Подсказка под ФИО: как имя будет выглядеть в уведомлениях.
-  Widget _declensionHint(ThemeData theme) {
-    final name = _name.text.trim();
-    if (name.isEmpty) return const SizedBox.shrink();
-    final gen = _nameGen ?? _autoDecline(NameCase.genitive);
-    final dat = _nameDat ?? _autoDecline(NameCase.dative);
-    final manual = _nameGen != null || _nameDat != null;
-    final text = gen != null && dat != null
-        ? 'В уведомлениях: «у $gen», «$dat исполнится…»'
-            '${manual ? ' (вручную)' : ''}'
-        : 'Склонение не определено — в уведомлениях имя будет как есть'
-            '${_gender == null ? '. Укажите пол, чтобы склонять точнее' : ''}';
-    return Padding(
-      padding: const EdgeInsets.only(left: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(text,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          ),
-          IconButton(
-            tooltip: 'Исправить склонение',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            onPressed: _editDeclension,
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _editDeclension() async {
     final name = _name.text.trim();
     final autoGen = _autoDecline(NameCase.genitive);
@@ -399,10 +367,18 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
               TextFormField(
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'ФИО',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.person_outline),
+                  border: const OutlineInputBorder(),
+                  // Ручное исправление склонения для уведомлений.
+                  suffixIcon: _name.text.trim().isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Склонение имени',
+                          icon: const Icon(Icons.spellcheck),
+                          onPressed: _editDeclension,
+                        ),
                 ),
                 validator: (v) =>
                     (v ?? '').trim().isEmpty ? 'Введите имя' : null,
@@ -412,8 +388,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                   _nameDat = null;
                 }),
               ),
-              _declensionHint(theme),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               SegmentedButton<Gender?>(
                 segments: const [
                   ButtonSegment(
@@ -532,19 +507,22 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _comment,
-                minLines: 2,
-                maxLines: 6,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Комментарий',
-                  hintText: 'Пожелания, заметки…',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(),
+              // Скрытый комментарий не стирается: сохраняется как был.
+              if (widget.settings.useComments) ...[
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _comment,
+                  minLines: 2,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Комментарий',
+                    hintText: 'Пожелания, заметки…',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               _giftsSection(theme),
               const SizedBox(height: 8),

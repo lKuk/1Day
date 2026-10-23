@@ -31,7 +31,11 @@ class BirthdayEvent {
   /// Момент показа (время из настроек, локальное).
   final DateTime fireAt;
 
-  BirthdayEvent(this.person, this.kind, this.birthday, this.fireAt);
+  /// Добавлять ли комментарий записи в текст (настройка «Комментарии»).
+  final bool withComment;
+
+  BirthdayEvent(this.person, this.kind, this.birthday, this.fireAt,
+      {this.withComment = true});
 
   String get key =>
       '${person.id}|${kind.name}|${birthday.year}-${birthday.month}-${birthday.day}';
@@ -51,8 +55,9 @@ class BirthdayEvent {
     final name = person.name;
     final age = person.year == null ? null : birthday.year - person.year!;
     final dateStr = formatDayMonth(birthday.day, birthday.month);
-    final note =
-        person.comment.trim().isEmpty ? '' : '\n📝 ${person.comment.trim()}';
+    final note = !withComment || person.comment.trim().isEmpty
+        ? ''
+        : '\n📝 ${person.comment.trim()}';
     final ideas = person.gifts.where((g) => !g.given).map((g) => g.title);
     final giftNote =
         ideas.isEmpty ? '' : '\n💡 Идеи подарков: ${ideas.join(', ')}';
@@ -125,6 +130,7 @@ class BirthdayEvent {
 List<BirthdayEvent> buildEvents(List<Person> people, DateTime now,
     [AppSettings settings = const AppSettings()]) {
   final h = settings.notifyHour, m = settings.notifyMinute;
+  final withComment = settings.useComments;
   final horizon = now.add(const Duration(days: 400));
   final result = <BirthdayEvent>[];
 
@@ -139,11 +145,13 @@ List<BirthdayEvent> buildEvents(List<Person> people, DateTime now,
     for (var y = now.year - 1; y <= now.year + 1; y++) {
       if (p.year != null && y <= p.year!) continue;
       final bd = occurrenceIn(y, p.month, p.day);
-      add(BirthdayEvent(p, EventKind.birthday, bd,
-          DateTime(bd.year, bd.month, bd.day, h, m)));
+      add(BirthdayEvent(
+          p, EventKind.birthday, bd, DateTime(bd.year, bd.month, bd.day, h, m),
+          withComment: withComment));
       if (p.daysBefore > 0) {
         add(BirthdayEvent(p, EventKind.warning, bd,
-            DateTime(bd.year, bd.month, bd.day - p.daysBefore, h, m)));
+            DateTime(bd.year, bd.month, bd.day - p.daysBefore, h, m),
+            withComment: withComment));
       }
     }
   }

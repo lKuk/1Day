@@ -83,6 +83,21 @@ void main() {
     expect(body, isNot(contains('Шарф')));
   });
 
+  test('комментарий в уведомлении отключается настройкой', () {
+    const c =
+        Person(id: 'k', name: 'Анна', day: 15, month: 3, comment: 'Любит розы');
+    String body(AppSettings s) {
+      final e = buildEvents([c], DateTime(2026, 3, 1), s)
+          .firstWhere((e) => e.kind == EventKind.birthday);
+      return e.texts(e.fireAt).body;
+    }
+
+    expect(body(const AppSettings()), contains('Любит розы'));
+    expect(body(const AppSettings(useComments: false)),
+        isNot(contains('Любит розы')));
+    expect(AppSettings.fromJson({}).useComments, isTrue);
+  });
+
   test('склонения', () {
     expect(yearsWord(1), 'год');
     expect(yearsWord(3), 'года');
