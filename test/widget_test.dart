@@ -109,6 +109,12 @@ void main() {
     expect(AppSettings.fromJson({}).notifyTimeLabel, '7:00');
     expect(AppSettings.fromJson(s.toJson()).notifyTimeLabel, '21:30');
     expect(AppSettings.fromJson({}).themeMode, ThemeMode.system);
+    expect(AppSettings.fromJson({}).defaultAdvance, isTrue);
+    expect(AppSettings.fromJson({}).defaultDaysBefore, 3);
+    final adv = AppSettings.fromJson(
+        const AppSettings(defaultAdvance: false, defaultDaysBefore: 7)
+            .toJson());
+    expect((adv.defaultAdvance, adv.defaultDaysBefore), (false, 7));
     expect(
         AppSettings.fromJson(
                 const AppSettings(themeMode: ThemeMode.dark).toJson())

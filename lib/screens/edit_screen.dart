@@ -56,8 +56,12 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     _year = TextEditingController(text: p?.year?.toString() ?? '');
     _comment = TextEditingController(text: p?.comment ?? '');
     _gifts = List.of(p?.gifts ?? const <Gift>[]);
-    final before = p?.daysBefore ?? 3;
-    _daysBefore = TextEditingController(text: '${before > 0 ? before : 3}');
+    // Новая запись — по настройкам, существующая — как сохранена.
+    final s = widget.settings;
+    final before =
+        p?.daysBefore ?? (s.defaultAdvance ? s.defaultDaysBefore : 0);
+    _daysBefore = TextEditingController(
+        text: '${before > 0 ? before : s.defaultDaysBefore}');
     _day = p?.day ?? now.day;
     _month = p?.month ?? now.month;
     _advance = before > 0;

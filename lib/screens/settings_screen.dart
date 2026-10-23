@@ -37,6 +37,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _update(_settings.copyWith(themeMode: mode));
   }
 
+  Future<void> _setDays(int days) =>
+      _update(_settings.copyWith(defaultDaysBefore: days));
+
   Future<void> _update(AppSettings updated) async {
     await Storage.saveSettings(updated);
     if (mounted) setState(() => _settings = updated);
@@ -62,6 +65,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: Theme.of(context).textTheme.titleMedium),
               onTap: _pickTime,
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.card_giftcard),
+              title: const Text('Напоминать заранее'),
+              subtitle: const Text('Для новых дней рождения по умолчанию'),
+              value: _settings.defaultAdvance,
+              onChanged: (v) => _update(_settings.copyWith(defaultAdvance: v)),
+            ),
+            if (_settings.defaultAdvance)
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 72, right: 8),
+                title: const Text('За сколько дней'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Меньше',
+                      icon: const Icon(Icons.remove),
+                      onPressed: _settings.defaultDaysBefore > 1
+                          ? () => _setDays(_settings.defaultDaysBefore - 1)
+                          : null,
+                    ),
+                    SizedBox(
+                      width: 56,
+                      child: Text(
+                        '${_settings.defaultDaysBefore} дн.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Больше',
+                      icon: const Icon(Icons.add),
+                      onPressed: _settings.defaultDaysBefore < 90
+                          ? () => _setDays(_settings.defaultDaysBefore + 1)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            const Divider(),
             const ListTile(
               leading: Icon(Icons.palette_outlined),
               title: Text('Тема'),
