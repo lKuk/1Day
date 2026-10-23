@@ -132,7 +132,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   String _agePreview() {
     final y = _yearValue;
     if (y == null || _validateYear(_year.text) != null) {
-      return '— (год рождения не указан)';
+      return 'Возраст не известен — год рождения не указан';
     }
     final p = Person(id: '', name: '', day: _day, month: _month, year: y);
     final now = DateTime.now();
@@ -515,14 +515,22 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Возраст (рассчитывается автоматически)',
-                  prefixIcon: Icon(Icons.cake_outlined),
-                  border: OutlineInputBorder(),
+              // Возраст — такая же подпись, считается автоматически.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.cake_outlined,
+                        size: 16, color: theme.colorScheme.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(_agePreview(),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                    ),
+                  ],
                 ),
-                child: Text(_agePreview()),
               ),
               const SizedBox(height: 16),
               TextFormField(
