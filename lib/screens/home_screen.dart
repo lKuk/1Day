@@ -302,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   onChanged: (v) =>
                       setState(() => _query = v.trim().toLowerCase()),
                 )
-              : const Text('Дни рождения'),
+              : Text(_settings.listTitle),
           actions: [
             if (_searching && _query.isNotEmpty)
               IconButton(

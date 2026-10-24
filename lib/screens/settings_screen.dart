@@ -52,6 +52,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _settings.copyWith(soundUri: picked.uri, soundTitle: picked.title));
   }
 
+  Future<void> _editTitle() async {
+    final c = TextEditingController(text: _settings.listTitle);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Заголовок списка'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: AppSettings.defaultListTitle,
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, AppSettings.defaultListTitle),
+              child: const Text('По умолчанию')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, c.text),
+              child: const Text('Сохранить')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (result == null) return;
+    final t = result.trim();
+    await _update(_settings.copyWith(
+        listTitle: t.isEmpty ? AppSettings.defaultListTitle : t));
+  }
+
   Future<void> _setDays(int days) =>
       _update(_settings.copyWith(defaultDaysBefore: days));
 
@@ -97,6 +132,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 showSelectedIcon: false,
                 onSelectionChanged: (s) => _setTheme(s.first),
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.title),
+              title: const Text('Заголовок списка'),
+              subtitle: Text(_settings.listTitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _editTitle,
             ),
             SwitchListTile(
               secondary: const Icon(Icons.view_headline),

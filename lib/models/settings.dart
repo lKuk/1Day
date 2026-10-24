@@ -4,6 +4,11 @@ import '../utils/dates.dart';
 
 /// Настройки приложения (хранятся в settings.json, читаются и фоновой задачей).
 class AppSettings {
+  static const defaultListTitle = 'Дни рождения';
+
+  /// Заголовок главного экрана.
+  final String listTitle;
+
   /// Время, в которое приходят уведомления.
   final int notifyHour;
   final int notifyMinute;
@@ -36,6 +41,7 @@ class AppSettings {
   final String? soundTitle;
 
   const AppSettings({
+    this.listTitle = defaultListTitle,
     this.notifyHour = kDefaultNotifyHour,
     this.notifyMinute = 0,
     this.themeMode = ThemeMode.system,
@@ -53,6 +59,7 @@ class AppSettings {
   String get notifyTimeLabel => formatTime(notifyHour, notifyMinute);
 
   AppSettings copyWith({
+    String? listTitle,
     int? notifyHour,
     int? notifyMinute,
     ThemeMode? themeMode,
@@ -67,6 +74,7 @@ class AppSettings {
     String? soundTitle,
   }) =>
       AppSettings(
+        listTitle: listTitle ?? this.listTitle,
         notifyHour: notifyHour ?? this.notifyHour,
         notifyMinute: notifyMinute ?? this.notifyMinute,
         themeMode: themeMode ?? this.themeMode,
@@ -82,6 +90,7 @@ class AppSettings {
       );
 
   Map<String, dynamic> toJson() => {
+        'listTitle': listTitle,
         'notifyHour': notifyHour,
         'notifyMinute': notifyMinute,
         'themeMode': themeMode.name,
@@ -97,6 +106,9 @@ class AppSettings {
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
+        listTitle: (j['listTitle'] as String?)?.trim().isNotEmpty == true
+            ? (j['listTitle'] as String).trim()
+            : defaultListTitle,
         notifyHour: ((j['notifyHour'] as num?)?.toInt() ?? kDefaultNotifyHour)
             .clamp(0, 23),
         notifyMinute: ((j['notifyMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),
