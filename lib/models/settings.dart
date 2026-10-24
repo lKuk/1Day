@@ -29,6 +29,9 @@ class AppSettings {
   /// Звук уведомлений. [soundUri] — выбранная мелодия Android
   /// (null — стандартный звук уведомлений), [soundTitle] — её название.
   final bool soundEnabled;
+
+  /// Компактный список: в карточке только имя и дата рождения.
+  final bool compactList;
   final String? soundUri;
   final String? soundTitle;
 
@@ -42,6 +45,7 @@ class AppSettings {
     this.useComments = true,
     this.useGifts = true,
     this.soundEnabled = false,
+    this.compactList = false,
     this.soundUri,
     this.soundTitle,
   });
@@ -58,6 +62,7 @@ class AppSettings {
     bool? useComments,
     bool? useGifts,
     bool? soundEnabled,
+    bool? compactList,
     String? soundUri,
     String? soundTitle,
   }) =>
@@ -71,6 +76,7 @@ class AppSettings {
         useComments: useComments ?? this.useComments,
         useGifts: useGifts ?? this.useGifts,
         soundEnabled: soundEnabled ?? this.soundEnabled,
+        compactList: compactList ?? this.compactList,
         soundUri: soundUri ?? this.soundUri,
         soundTitle: soundTitle ?? this.soundTitle,
       );
@@ -85,6 +91,7 @@ class AppSettings {
         'useComments': useComments,
         'useGifts': useGifts,
         'soundEnabled': soundEnabled,
+        'compactList': compactList,
         if (soundUri != null) 'soundUri': soundUri,
         if (soundTitle != null) 'soundTitle': soundTitle,
       };
@@ -102,6 +109,7 @@ class AppSettings {
         useComments: j['useComments'] as bool? ?? true,
         useGifts: j['useGifts'] as bool? ?? true,
         soundEnabled: j['soundEnabled'] as bool? ?? false,
+        compactList: j['compactList'] as bool? ?? false,
         soundUri: j['soundUri'] as String?,
         soundTitle: j['soundTitle'] as String?,
       );

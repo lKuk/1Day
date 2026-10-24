@@ -105,8 +105,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final result = await Navigator.push<EditResult>(
       context,
       MaterialPageRoute(
-          builder: (_) => EditPersonScreen(
-              person: person, settings: _settings)),
+          builder: (_) =>
+              EditPersonScreen(person: person, settings: _settings)),
     );
     if (result == null) return;
     setState(() {
@@ -410,6 +410,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           person: p,
                           now: now,
                           showAdvance: _settings.useAdvance,
+                          compact: _settings.compactList,
                           onTap: () => _openEditor(p)),
                     ],
                   ],
@@ -473,10 +474,14 @@ class _PersonTile extends StatelessWidget {
 
   /// Колокольчик «напоминание заранее» — только если функция включена.
   final bool showAdvance;
+
+  /// Компактный вид: одна строка — имя и дата рождения.
+  final bool compact;
   const _PersonTile(
       {required this.person,
       required this.now,
       required this.showAdvance,
+      required this.compact,
       required this.onTap});
 
   String get _initials {
@@ -492,6 +497,44 @@ class _PersonTile extends StatelessWidget {
     final age = person.ageAt(now);
     final turning = person.turningAge(now);
     final isToday = days == 0;
+    // Без пола — обычная запись без подложки, как раньше.
+    final tileColor = person.gender == null
+        ? null
+        : cs.primaryContainer.withValues(alpha: 0.35);
+    final avatar = CircleAvatar(
+      radius: compact ? 14 : 20,
+      backgroundColor: isToday ? cs.primary : cs.primaryContainer,
+      foregroundColor: isToday ? cs.onPrimary : cs.onPrimaryContainer,
+      child: Text(_initials,
+          style: compact ? const TextStyle(fontSize: 11) : null),
+    );
+    const bold = TextStyle(fontWeight: FontWeight.bold);
+
+    if (compact) {
+      return Theme(
+        data: theme,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+          child: ListTile(
+            onTap: onTap,
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            tileColor: tileColor,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            leading: avatar,
+            title: Text(person.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: isToday ? bold : null),
+            trailing: Text(
+                isToday ? '🎉 ${person.dateLabel}' : person.dateLabel,
+                style:
+                    theme.textTheme.bodyMedium?.merge(isToday ? bold : null)),
+          ),
+        ),
+      );
+    }
 
     final line1 = age != null
         ? '${person.dateLabel} · $age ${yearsWord(age)}'
@@ -510,21 +553,11 @@ class _PersonTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
         child: ListTile(
           onTap: onTap,
-          // Без пола — обычная запись без подложки, как раньше.
-          tileColor: person.gender == null
-              ? null
-              : cs.primaryContainer.withValues(alpha: 0.35),
+          tileColor: tileColor,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          leading: CircleAvatar(
-            backgroundColor: isToday ? cs.primary : cs.primaryContainer,
-            foregroundColor: isToday ? cs.onPrimary : cs.onPrimaryContainer,
-            child: Text(_initials),
-          ),
-          title: Text(person.name,
-              style: isToday
-                  ? const TextStyle(fontWeight: FontWeight.bold)
-                  : null),
+          leading: avatar,
+          title: Text(person.name, style: isToday ? bold : null),
           subtitle: Text('$line1\n$line2'),
           isThreeLine: true,
           trailing: showAdvance

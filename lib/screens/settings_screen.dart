@@ -71,16 +71,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
         appBar: AppBar(title: const Text('Настройки')),
         body: ListView(
           children: [
-            ListTile(
-              leading: const Icon(Icons.schedule),
-              title: const Text('Время уведомлений'),
-              subtitle: Text(_settings.useAdvance
-                  ? 'Во сколько приходят поздравления и напоминания заранее'
-                  : 'Во сколько приходят поздравления'),
-              trailing: Text(_settings.notifyTimeLabel,
-                  style: Theme.of(context).textTheme.titleMedium),
-              onTap: _pickTime,
+            const ListTile(
+              leading: Icon(Icons.palette_outlined),
+              title: Text('Тема'),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('Системная'),
+                      icon: Icon(Icons.brightness_auto_outlined)),
+                  ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text('Светлая'),
+                      icon: Icon(Icons.light_mode_outlined)),
+                  ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text('Тёмная'),
+                      icon: Icon(Icons.dark_mode_outlined)),
+                ],
+                selected: {_settings.themeMode},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => _setTheme(s.first),
+              ),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.view_headline),
+              title: const Text('Компактный список'),
+              subtitle: const Text('В карточке только имя и дата рождения'),
+              value: _settings.compactList,
+              onChanged: (v) => _update(_settings.copyWith(compactList: v)),
+            ),
+            const Divider(),
             SwitchListTile(
               secondary: Icon(_settings.soundEnabled
                   ? Icons.volume_up_outlined
@@ -148,13 +172,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-            SwitchListTile(
-              secondary: const Icon(Icons.notes),
-              title: const Text('Комментарии'),
-              subtitle: const Text(
-                  'Поле «Комментарий» в записи и текст комментария в уведомлениях'),
-              value: _settings.useComments,
-              onChanged: (v) => _update(_settings.copyWith(useComments: v)),
+            ListTile(
+              leading: const Icon(Icons.schedule),
+              title: const Text('Время уведомлений'),
+              subtitle: Text(_settings.useAdvance
+                  ? 'Во сколько приходят поздравления и напоминания заранее'
+                  : 'Во сколько приходят поздравления'),
+              trailing: Text(_settings.notifyTimeLabel,
+                  style: Theme.of(context).textTheme.titleMedium),
+              onTap: _pickTime,
             ),
             SwitchListTile(
               secondary: const Icon(Icons.lightbulb_outline),
@@ -164,32 +190,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: _settings.useGifts,
               onChanged: (v) => _update(_settings.copyWith(useGifts: v)),
             ),
-            const Divider(),
-            const ListTile(
-              leading: Icon(Icons.palette_outlined),
-              title: Text('Тема'),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: SegmentedButton<ThemeMode>(
-                segments: const [
-                  ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('Системная'),
-                      icon: Icon(Icons.brightness_auto_outlined)),
-                  ButtonSegment(
-                      value: ThemeMode.light,
-                      label: Text('Светлая'),
-                      icon: Icon(Icons.light_mode_outlined)),
-                  ButtonSegment(
-                      value: ThemeMode.dark,
-                      label: Text('Тёмная'),
-                      icon: Icon(Icons.dark_mode_outlined)),
-                ],
-                selected: {_settings.themeMode},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) => _setTheme(s.first),
-              ),
+            SwitchListTile(
+              secondary: const Icon(Icons.notes),
+              title: const Text('Комментарии'),
+              subtitle: const Text(
+                  'Поле «Комментарий» в записи и текст комментария в уведомлениях'),
+              value: _settings.useComments,
+              onChanged: (v) => _update(_settings.copyWith(useComments: v)),
             ),
           ],
         ),
