@@ -9,6 +9,7 @@ import '../services/notification_service.dart';
 import '../services/storage.dart';
 import '../utils/dates.dart';
 import '../utils/theme.dart';
+import 'about_screen.dart';
 import 'edit_screen.dart';
 import 'settings_screen.dart';
 
@@ -19,7 +20,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-enum _MenuAction { settings, export, import, test, help }
+enum _MenuAction { settings, export, import, test, about }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Person> _people = [];
@@ -192,38 +193,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _snack('Импортировано: ${imported.length}');
   }
 
-  void _showHelp() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Надёжность уведомлений'),
-        content: SingleChildScrollView(
-          child: Text(
-            'Уведомления приходят '
-            '${_settings.soundEnabled ? 'со звуком' : 'без звука'} '
-            'в ${_settings.notifyTimeLabel} '
-            '(время меняется в настройках).\n\n'
-            'Если телефон был выключен, уведомление появится после включения '
-            '(Android — автоматически в течение нескольких минут; iOS — '
-            'система доставит его сама, а также при открытии приложения).\n\n'
-            'Чтобы ничего не пропустить:\n'
-            '• разрешите уведомления;\n'
-            '• на Android разрешите «Будильники и напоминания»;\n'
-            '• на Xiaomi/Huawei/Samsung и др. отключите оптимизацию батареи '
-            'для приложения и разрешите автозапуск;\n'
-            '• не закрывайте приложение принудительно («Остановить») — '
-            'это отменяет все запланированные напоминания;\n'
-            '• на iOS открывайте приложение хотя бы раз в пару месяцев '
-            '(iOS хранит ограниченное число запланированных уведомлений).',
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-        ],
-      ),
-    );
-  }
+  void _openAbout() => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => const AboutScreen()));
 
   Future<void> _openSettings() async {
     final updated = await Navigator.push<AppSettings>(
@@ -252,8 +223,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case _MenuAction.test:
         await NotificationService.requestPermission();
         await NotificationService.showTest();
-      case _MenuAction.help:
-        _showHelp();
+      case _MenuAction.about:
+        _openAbout();
     }
   }
 
@@ -347,10 +318,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       title: Text('Тестовое уведомление')),
                 ),
                 PopupMenuItem(
-                  value: _MenuAction.help,
+                  value: _MenuAction.about,
                   child: ListTile(
-                      leading: Icon(Icons.help_outline),
-                      title: Text('Надёжность уведомлений')),
+                      leading: Icon(Icons.info_outline),
+                      title: Text('О программе')),
                 ),
               ],
             ),
