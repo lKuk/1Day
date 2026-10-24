@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../models/settings.dart';
 import '../utils/dates.dart';
 import 'birthday_events.dart';
 import 'storage.dart';
@@ -31,6 +32,11 @@ class NotificationService {
   static const _channelId = 'bday_silent_v1';
   static const _channelName = 'Дни рождения';
   static const _channelDesc = 'Беззвучные напоминания о днях рождения';
+
+  /// Каналы со звуком: свой id на каждую мелодию, старые удаляются.
+  static const _soundChannelPrefix = 'bday_sound_';
+  static const _soundChannelName = 'Дни рождения (со звуком)';
+  static const _soundChannelDesc = 'Напоминания о днях рождения со звуком';
 
   /// Лимит iOS — 64 запланированных уведомления, оставляем запас.
   static const _maxScheduled = 60;
@@ -82,13 +88,16 @@ class NotificationService {
       _plugin.resolvePlatformSpecificImplementation<
           IOSFlutterLocalNotificationsPlugin>();
 
-  /// Запрашивает разрешение на уведомления (без звука).
+  /// Запрашивает разрешение на уведомления (на iOS — со звуком, только если
+  /// звук включён в настройках).
   static Future<void> requestPermission() async {
     await init();
     if (Platform.isAndroid) {
       await _android?.requestNotificationsPermission();
     } else if (Platform.isIOS) {
-      await _ios?.requestPermissions(alert: true, badge: false, sound: false);
+      final s = await Storage.loadSettings();
+      await _ios?.requestPermissions(
+          alert: true, badge: false, sound: s.soundEnabled);
     }
   }
 
@@ -107,14 +116,46 @@ class NotificationService {
     return await _android?.canScheduleExactNotifications() ?? true;
   }
 
-  static NotificationDetails _details(String body) => NotificationDetails(
+  static String _channelFor(AppSettings s) => s.soundEnabled
+      ? '$_soundChannelPrefix${notificationIdFor(s.soundUri ?? 'default')}'
+      : _channelId;
+
+  static AndroidNotificationSound? _soundOf(AppSettings s) =>
+      s.soundUri == null ? null : UriAndroidNotificationSound(s.soundUri!);
+
+  /// Создаёт канал под текущий звук и удаляет каналы прежних мелодий.
+  static Future<void> _ensureChannel(AppSettings s) async {
+    final android = _android;
+    if (android == null) return;
+    final current = _channelFor(s);
+    if (s.soundEnabled) {
+      await android.createNotificationChannel(AndroidNotificationChannel(
+        current,
+        _soundChannelName,
+        description: _soundChannelDesc,
+        importance: Importance.high,
+        playSound: true,
+        sound: _soundOf(s),
+        enableVibration: false,
+      ));
+    }
+    for (final c in await android.getNotificationChannels() ?? const []) {
+      if (c.id.startsWith(_soundChannelPrefix) && c.id != current) {
+        await android.deleteNotificationChannel(c.id);
+      }
+    }
+  }
+
+  static NotificationDetails _details(String body, AppSettings s) =>
+      NotificationDetails(
         android: AndroidNotificationDetails(
-          _channelId,
-          _channelName,
-          channelDescription: _channelDesc,
+          _channelFor(s),
+          s.soundEnabled ? _soundChannelName : _channelName,
+          channelDescription: s.soundEnabled ? _soundChannelDesc : _channelDesc,
           importance: Importance.high,
           priority: Priority.high,
-          playSound: false,
+          playSound: s.soundEnabled,
+          sound: s.soundEnabled ? _soundOf(s) : null,
           enableVibration: false,
           category: AndroidNotificationCategory.reminder,
           visibility: NotificationVisibility.public,
@@ -123,11 +164,11 @@ class NotificationService {
             AndroidNotificationAction(_snoozeAction, _snoozeLabel),
           ],
         ),
-        iOS: const DarwinNotificationDetails(
+        iOS: DarwinNotificationDetails(
           presentAlert: true,
           presentBanner: true,
           presentList: true,
-          presentSound: false,
+          presentSound: s.soundEnabled,
           presentBadge: false,
           categoryIdentifier: _iosCategory,
         ),
@@ -163,6 +204,8 @@ class NotificationService {
     final key = '${p['k']}';
     final title = '${p['t']}';
     final body = '${p['b']}';
+    final settings = await Storage.loadSettings();
+    await _ensureChannel(settings);
     final mode = await exactAlarmsAllowed()
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
@@ -172,7 +215,7 @@ class NotificationService {
       title,
       body,
       tz.TZDateTime.now(tz.UTC).add(_snoozeDelay),
-      _details(body),
+      _details(body, settings),
       androidScheduleMode: mode,
       payload: _payload(key, title, body, snoozed: true),
     );
@@ -180,9 +223,12 @@ class NotificationService {
 
   static Future<void> showTest() async {
     await init();
+    final settings = await Storage.loadSettings();
+    await _ensureChannel(settings);
     const title = '🎉 Проверка уведомлений';
-    const body = 'Так будет выглядеть напоминание: без звука, всплывающим окном.';
-    await _plugin.show(_testId, title, body, _details(body),
+    final sound = settings.soundEnabled ? 'со звуком' : 'без звука';
+    final body = 'Так будет выглядеть напоминание: $sound, всплывающим окном.';
+    await _plugin.show(_testId, title, body, _details(body, settings),
         payload: _payload('test', title, body));
   }
 
@@ -197,8 +243,9 @@ class NotificationService {
       await WidgetService.update(people);
     } catch (_) {}
     final state = await Storage.loadState();
-    final shown = Map<String, int>.from(
-        (state['shown'] as Map?)?.map((k, v) => MapEntry('$k', (v as num).toInt())) ?? {});
+    final shown = Map<String, int>.from((state['shown'] as Map?)
+            ?.map((k, v) => MapEntry('$k', (v as num).toInt())) ??
+        {});
     final scheduled =
         Set<String>.from((state['scheduled'] as List?)?.cast<String>() ?? []);
     final requests = await _plugin.pendingNotificationRequests();
@@ -210,6 +257,7 @@ class NotificationService {
     };
 
     final settings = await Storage.loadSettings();
+    await _ensureChannel(settings);
     final events = buildEvents(people, now, settings);
     final today = dateOnly(now);
     final justShown = <int>{};
@@ -232,7 +280,7 @@ class NotificationService {
       // Пропущено (или только что добавлено) — показываем сейчас.
       if (pending.contains(e.id)) await _plugin.cancel(e.id);
       final t = e.texts(now);
-      await _plugin.show(e.id, t.title, t.body, _details(t.body),
+      await _plugin.show(e.id, t.title, t.body, _details(t.body, settings),
           payload: _payload(e.key, t.title, t.body));
       shown[e.key] = now.millisecondsSinceEpoch;
       justShown.add(e.id);
@@ -257,12 +305,12 @@ class NotificationService {
     // чтобы уже запланированные пересоздались.
     final signature = notificationIdFor('$_formatVersion|'
             '${jsonEncode(people.map((p) => p.toJson()).toList())}' +
-            future
-                .map((e) => '${e.key}@${e.fireAt}:${e.texts(e.fireAt).body}')
-                .join(',') +
-            '${await exactAlarmsAllowed()}');
-    final upToDate = state['signature'] == signature &&
-        futureIds.every(pending.contains);
+        future
+            .map((e) => '${e.key}@${e.fireAt}:${e.texts(e.fireAt).body}')
+            .join(',') +
+        '${await exactAlarmsAllowed()}|${_channelFor(settings)}');
+    final upToDate =
+        state['signature'] == signature && futureIds.every(pending.contains);
 
     if (!upToDate) {
       final mode = await exactAlarmsAllowed()
@@ -279,7 +327,7 @@ class NotificationService {
             // времени) уже посчитано DateTime. При смене часового пояса
             // всё перепланируется при следующей синхронизации.
             tz.TZDateTime.from(e.fireAt.toUtc(), tz.UTC),
-            _details(t.body),
+            _details(t.body, settings),
             androidScheduleMode: mode,
             payload: _payload(e.key, t.title, t.body),
           );

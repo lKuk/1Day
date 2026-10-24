@@ -199,7 +199,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         title: const Text('Надёжность уведомлений'),
         content: SingleChildScrollView(
           child: Text(
-            'Уведомления приходят без звука в ${_settings.notifyTimeLabel} '
+            'Уведомления приходят '
+            '${_settings.soundEnabled ? 'со звуком' : 'без звука'} '
+            'в ${_settings.notifyTimeLabel} '
             '(время меняется в настройках).\n\n'
             'Если телефон был выключен, уведомление появится после включения '
             '(Android — автоматически в течение нескольких минут; iOS — '

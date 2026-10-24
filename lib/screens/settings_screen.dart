@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/settings.dart';
+import '../services/notification_service.dart';
+import '../services/ringtone_service.dart';
 import '../services/storage.dart';
 import '../utils/theme.dart';
 
@@ -37,6 +39,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _update(_settings.copyWith(themeMode: mode));
   }
 
+  Future<void> _setSound(bool on) async {
+    await _update(_settings.copyWith(soundEnabled: on));
+    // iOS спрашивает разрешение на звук отдельно.
+    if (on) await NotificationService.requestPermission();
+  }
+
+  Future<void> _pickRingtone() async {
+    final picked = await RingtoneService.pick(_settings.soundUri);
+    if (picked == null) return;
+    await _update(
+        _settings.copyWith(soundUri: picked.uri, soundTitle: picked.title));
+  }
+
   Future<void> _setDays(int days) =>
       _update(_settings.copyWith(defaultDaysBefore: days));
 
@@ -66,6 +81,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: Theme.of(context).textTheme.titleMedium),
               onTap: _pickTime,
             ),
+            SwitchListTile(
+              secondary: Icon(_settings.soundEnabled
+                  ? Icons.volume_up_outlined
+                  : Icons.volume_off_outlined),
+              title: const Text('Звук уведомлений'),
+              subtitle: Text(_settings.soundEnabled
+                  ? 'Уведомления приходят со звуком'
+                  : 'Уведомления приходят беззвучно'),
+              value: _settings.soundEnabled,
+              onChanged: _setSound,
+            ),
+            if (_settings.soundEnabled && RingtoneService.supported)
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 72, right: 24),
+                title: const Text('Мелодия'),
+                subtitle: Text(_settings.soundTitle ?? 'По умолчанию'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _pickRingtone,
+              ),
             SwitchListTile(
               secondary: const Icon(Icons.card_giftcard),
               title: const Text('Напоминания заранее'),

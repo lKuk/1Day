@@ -110,6 +110,12 @@ void main() {
     expect(body(const AppSettings(useComments: false)),
         isNot(contains('Любит розы')));
     expect(AppSettings.fromJson({}).useComments, isTrue);
+    expect(AppSettings.fromJson({}).soundEnabled, isFalse);
+    final snd = AppSettings.fromJson(const AppSettings(
+            soundEnabled: true, soundUri: 'content://x/1', soundTitle: 'Звон')
+        .toJson());
+    expect((snd.soundEnabled, snd.soundUri, snd.soundTitle),
+        (true, 'content://x/1', 'Звон'));
   });
 
   test('склонения', () {

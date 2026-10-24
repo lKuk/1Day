@@ -26,6 +26,12 @@ class AppSettings {
   /// Список идей подарков в записи и подсказка с идеями в напоминании.
   final bool useGifts;
 
+  /// Звук уведомлений. [soundUri] — выбранная мелодия Android
+  /// (null — стандартный звук уведомлений), [soundTitle] — её название.
+  final bool soundEnabled;
+  final String? soundUri;
+  final String? soundTitle;
+
   const AppSettings({
     this.notifyHour = kDefaultNotifyHour,
     this.notifyMinute = 0,
@@ -35,6 +41,9 @@ class AppSettings {
     this.defaultDaysBefore = 3,
     this.useComments = true,
     this.useGifts = true,
+    this.soundEnabled = false,
+    this.soundUri,
+    this.soundTitle,
   });
 
   String get notifyTimeLabel => formatTime(notifyHour, notifyMinute);
@@ -48,6 +57,9 @@ class AppSettings {
     int? defaultDaysBefore,
     bool? useComments,
     bool? useGifts,
+    bool? soundEnabled,
+    String? soundUri,
+    String? soundTitle,
   }) =>
       AppSettings(
         notifyHour: notifyHour ?? this.notifyHour,
@@ -58,6 +70,9 @@ class AppSettings {
         defaultDaysBefore: defaultDaysBefore ?? this.defaultDaysBefore,
         useComments: useComments ?? this.useComments,
         useGifts: useGifts ?? this.useGifts,
+        soundEnabled: soundEnabled ?? this.soundEnabled,
+        soundUri: soundUri ?? this.soundUri,
+        soundTitle: soundTitle ?? this.soundTitle,
       );
 
   Map<String, dynamic> toJson() => {
@@ -69,6 +84,9 @@ class AppSettings {
         'defaultDaysBefore': defaultDaysBefore,
         'useComments': useComments,
         'useGifts': useGifts,
+        'soundEnabled': soundEnabled,
+        if (soundUri != null) 'soundUri': soundUri,
+        if (soundTitle != null) 'soundTitle': soundTitle,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -83,5 +101,8 @@ class AppSettings {
             ((j['defaultDaysBefore'] as num?)?.toInt() ?? 3).clamp(1, 90),
         useComments: j['useComments'] as bool? ?? true,
         useGifts: j['useGifts'] as bool? ?? true,
+        soundEnabled: j['soundEnabled'] as bool? ?? false,
+        soundUri: j['soundUri'] as String?,
+        soundTitle: j['soundTitle'] as String?,
       );
 }
