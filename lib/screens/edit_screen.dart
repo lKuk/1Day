@@ -169,65 +169,26 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     final name = _name.text.trim();
     final autoGen = _autoDecline(NameCase.genitive);
     final autoDat = _autoDecline(NameCase.dative);
-    final gen = TextEditingController(text: _nameGen ?? autoGen ?? name);
-    final dat = TextEditingController(text: _nameDat ?? autoDat ?? name);
-    final result = await showDialog<String>(
+    final result = await showDialog<_DeclensionResult>(
       context: context,
       builder: (ctx) => _themed(
           ctx,
-          AlertDialog(
-            title: const Text('Склонение имени'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: gen,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'У кого?',
-                    helperText: '«день рождения у …»',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: dat,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Кому?',
-                    helperText: '«… исполнится 35 лет»',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, 'auto'),
-                  child: const Text('Автоматически')),
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Отмена')),
-              FilledButton(
-                  onPressed: () => Navigator.pop(ctx, 'save'),
-                  child: const Text('Сохранить')),
-            ],
-          )),
+          _DeclensionDialog(
+              gen: _nameGen ?? autoGen ?? name,
+              dat: _nameDat ?? autoDat ?? name)),
     );
     // Совпадает с автоматическим или пусто — храним null (склонять самим).
-    String? manual(String v, String? auto) {
-      final t = v.trim();
+    String? manual(String? v, String? auto) {
+      final t = v?.trim() ?? '';
       return t.isEmpty || t == auto ? null : t;
     }
 
     if (result != null && mounted) {
       setState(() {
-        _nameGen = result == 'save' ? manual(gen.text, autoGen) : null;
-        _nameDat = result == 'save' ? manual(dat.text, autoDat) : null;
+        _nameGen = manual(result.gen, autoGen);
+        _nameDat = manual(result.dat, autoDat);
       });
     }
-    gen.dispose();
-    dat.dispose();
   }
 
   Future<void> _openGifts() async {
@@ -563,6 +524,76 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Результат окна склонения: null-поля — «Автоматически».
+typedef _DeclensionResult = ({String? gen, String? dat});
+
+/// Окно «Склонение имени». Контроллеры живут вместе с окном: если удалить
+/// их сразу после pop, поля ещё рисуются во время анимации закрытия.
+class _DeclensionDialog extends StatefulWidget {
+  final String gen;
+  final String dat;
+  const _DeclensionDialog({required this.gen, required this.dat});
+
+  @override
+  State<_DeclensionDialog> createState() => _DeclensionDialogState();
+}
+
+class _DeclensionDialogState extends State<_DeclensionDialog> {
+  late final _gen = TextEditingController(text: widget.gen);
+  late final _dat = TextEditingController(text: widget.dat);
+
+  @override
+  void dispose() {
+    _gen.dispose();
+    _dat.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Склонение имени'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _gen,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'У кого?',
+              helperText: '«день рождения у …»',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _dat,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Кому?',
+              helperText: '«… исполнится 35 лет»',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop<_DeclensionResult>(
+                context, (gen: null, dat: null)),
+            child: const Text('Автоматически')),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Отмена')),
+        FilledButton(
+            onPressed: () => Navigator.pop<_DeclensionResult>(
+                context, (gen: _gen.text, dat: _dat.text)),
+            child: const Text('Сохранить')),
+      ],
     );
   }
 }

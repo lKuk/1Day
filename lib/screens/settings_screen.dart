@@ -55,34 +55,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _editTitle() async {
-    final c = TextEditingController(text: _settings.listTitle);
     final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Заголовок списка'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            hintText: AppSettings.defaultListTitle,
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, AppSettings.defaultListTitle),
-              child: const Text('По умолчанию')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, c.text),
-              child: const Text('Сохранить')),
-        ],
-      ),
+      builder: (_) => _TitleDialog(_settings.listTitle),
     );
-    c.dispose();
     if (result == null) return;
     final t = result.trim();
     await _update(_settings.copyWith(
@@ -275,6 +251,56 @@ class _SectionHeader extends StatelessWidget {
       child: Text(title,
           style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/// Окно «Заголовок списка». Контроллер живёт вместе с окном: если удалить
+/// его сразу после pop, поле ещё рисуется во время анимации закрытия
+/// и падает с «TextEditingController was used after being disposed».
+class _TitleDialog extends StatefulWidget {
+  final String initial;
+  const _TitleDialog(this.initial);
+
+  @override
+  State<_TitleDialog> createState() => _TitleDialogState();
+}
+
+class _TitleDialogState extends State<_TitleDialog> {
+  late final _c = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Заголовок списка'),
+      content: TextField(
+        controller: _c,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          hintText: AppSettings.defaultListTitle,
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () =>
+                Navigator.pop(context, AppSettings.defaultListTitle),
+            child: const Text('По умолчанию')),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Отмена')),
+        FilledButton(
+            onPressed: () => Navigator.pop(context, _c.text),
+            child: const Text('Сохранить')),
+      ],
     );
   }
 }
