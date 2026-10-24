@@ -113,20 +113,6 @@ class AboutScreen extends StatelessWidget {
             title: const Text('Автор'),
             subtitle: const Text(_author),
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.description_outlined),
-            title: const Text('Лицензии'),
-            subtitle: const Text('Склонение имён — правила Petrovich (MIT) '
-                'и другие открытые библиотеки'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'Дни рождения',
-              applicationVersion: kAppVersion,
-              applicationLegalese: '© $_author',
-            ),
-          ),
         ],
       ),
     );
