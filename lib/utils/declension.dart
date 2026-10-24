@@ -3,10 +3,10 @@ import 'petrovich_rules.dart';
 
 /// Падежи, которые нужны в текстах уведомлений.
 enum NameCase {
-  /// Родительный: «день рождения у Анны».
+  /// Родительный: «день рождения у Алексея».
   genitive,
 
-  /// Дательный: «Анне исполнится 35 лет».
+  /// Дательный: «Алексею исполнится 35 лет».
   dative,
 }
 
@@ -57,7 +57,7 @@ String? declineName(String fullName, Gender? gender, NameCase nameCase) {
 
   if (g != null) return decline(g);
   // Пол неизвестен: склоняем и как мужское, и как женское. Совпало
-  // («Маша» → «Маши») — значит, от пола не зависит; иначе («Сергей») — null.
+  // («Маша» → «Маши») — значит, от пола не зависит; иначе («Алексей») — null.
   final asMale = decline('male');
   return asMale != null && asMale == decline('female') ? asMale : null;
 }
@@ -82,10 +82,10 @@ List<_Part>? _classify(List<String> words) {
       return null;
     case 3:
       if (isMiddle[2] && !isMiddle[1]) {
-        return [_Part.last, _Part.first, _Part.middle]; // Иванов Иван Иванович
+        return [_Part.last, _Part.first, _Part.middle]; // Иванов Алексей Иванович
       }
       if (isMiddle[1] && !isMiddle[2]) {
-        return [_Part.first, _Part.middle, _Part.last]; // Иван Иванович Иванов
+        return [_Part.first, _Part.middle, _Part.last]; // Алексей Иванович Иванов
       }
       return null;
   }
@@ -166,7 +166,7 @@ String _apply(String word, String mod) {
 }
 
 /// Частые имена (в т.ч. краткие формы) — помогают понять, где имя, а где
-/// фамилия, когда слов два: «Петрова Анна», «Анна Петрова». «ё» → «е».
+/// фамилия, когда слов два: «Петров Алексей», «Алексей Петров». «ё» → «е».
 const _firstNames = {
   // мужские
   'александр', 'алексей', 'анатолий', 'андрей', 'антон', 'аркадий', 'арсений',

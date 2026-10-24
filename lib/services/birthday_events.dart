@@ -76,7 +76,7 @@ class BirthdayEvent {
     };
 
     // Склонённое имя или null — тогда фраза строится с именем
-    // в именительном: «день рождения — Анна» вместо «у Анна».
+    // в именительном: «день рождения — Алексей» вместо «у Алексей».
     final gen = person.genitiveName;
     final dat = person.dativeName;
     final ageStr = age != null ? '$age ${yearsWord(age)}' : '';
