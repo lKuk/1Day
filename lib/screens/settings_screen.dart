@@ -71,6 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         appBar: AppBar(title: const Text('Настройки')),
         body: ListView(
           children: [
+            const _SectionHeader('Оформление'),
             const ListTile(
               leading: Icon(Icons.palette_outlined),
               title: Text('Тема'),
@@ -104,7 +105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: _settings.compactList,
               onChanged: (v) => _update(_settings.copyWith(compactList: v)),
             ),
-            const Divider(),
+            const _SectionHeader('Уведомления'),
             SwitchListTile(
               secondary: Icon(_settings.soundEnabled
                   ? Icons.volume_up_outlined
@@ -182,6 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: Theme.of(context).textTheme.titleMedium),
               onTap: _pickTime,
             ),
+            const _SectionHeader('Поля записи'),
             SwitchListTile(
               secondary: const Icon(Icons.lightbulb_outline),
               title: const Text('Идеи подарков'),
@@ -201,6 +203,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Заголовок группы настроек — мелко, цветом темы, как в настройках Android.
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+      child: Text(title,
+          style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.primary, fontWeight: FontWeight.w600)),
     );
   }
 }
