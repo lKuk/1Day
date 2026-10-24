@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 /// Версия приложения — та же, что в pubspec.yaml.
 const kAppVersion = '1.0.0';
-const _author = 'lkaa';
+const _author = 'lKAA';
+const _authorFullName = 'Алексей Андреевич Куклин';
+const _copyrightYear = 2026;
 
 /// Экран «О программе»: назначение, возможности и автор.
 class AboutScreen extends StatelessWidget {
@@ -107,14 +109,94 @@ class AboutScreen extends StatelessWidget {
               subtitle: Text(text),
             ),
           const Divider(height: 32),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Автор'),
-            subtitle: const Text(_author),
-          ),
+          const _AuthorTile(),
         ],
       ),
+    );
+  }
+}
+
+/// Строка «Автор». Секрет: 30 нажатий подряд показывают полное имя автора.
+/// Пауза между нажатиями больше [_tapGap] начинает счёт заново.
+class _AuthorTile extends StatefulWidget {
+  const _AuthorTile();
+
+  @override
+  State<_AuthorTile> createState() => _AuthorTileState();
+}
+
+class _AuthorTileState extends State<_AuthorTile> {
+  static const _tapsNeeded = 30;
+  static const _tapGap = Duration(seconds: 2);
+
+  int _taps = 0;
+  DateTime? _lastTap;
+
+  void _onTap() {
+    final now = DateTime.now();
+    final last = _lastTap;
+    _taps = last != null && now.difference(last) <= _tapGap ? _taps + 1 : 1;
+    _lastTap = now;
+    if (_taps < _tapsNeeded) return;
+    _taps = 0;
+    // Закрывается только кнопкой OK: ни нажатие мимо окна (31-е нажатие
+    // попадало туда), ни кнопка «назад» его не убирают.
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          icon: const Text('🎉', style: TextStyle(fontSize: 36)),
+          // Обе строки одним обычным шрифтом, без крупного заголовка;
+          // ниже мелко — копирайт и условия распространения.
+          // Текст длинный — на маленьком экране прокручивается.
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Автор приложения:\n$_authorFullName',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(ctx).textTheme.bodyLarge,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '© $_copyrightYear lKAA',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 8),
+                // Условия распространения — по левому краю и чуть мельче.
+                Text(
+                  'Свобода творчества рождает лучшие решения!'
+                  '\nДанное программное обеспечение распространяется на абсолютно бесплатных и открытых началах. Автор поощряет любое его использование, установку, копирование и свободное распространение среди доброжелателей. Передавайте его дальше, делитесь с единомышленниками, создавайте новое и, конечно же, не забывайте поздравлять близких людей с Днем Рождения!',
+                  textAlign: TextAlign.start,
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      fontSize: 10,
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.person_outline),
+      title: const Text('Автор'),
+      subtitle: const Text(_author),
+      onTap: _onTap,
     );
   }
 }
