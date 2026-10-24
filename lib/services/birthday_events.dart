@@ -6,9 +6,6 @@ import '../utils/dates.dart';
 
 enum EventKind { warning, birthday }
 
-/// Сколько дней после даты ещё показывать пропущенное поздравление.
-const int kMissedBirthdayGraceDays = 3;
-
 /// Стабильный id уведомления из строкового ключа (FNV-1a, 31 бит).
 int notificationIdFor(String key) {
   var h = 0x811c9dc5;
@@ -19,13 +16,14 @@ int notificationIdFor(String key) {
   return h & 0x7fffffff;
 }
 
-/// Одно конкретное уведомление: предупреждение или поздравление
-/// для определённого дня рождения определённого года.
+/// Одно конкретное уведомление: предупреждение или уведомление в сам день
+/// для определённой записи (дня рождения, годовщины, праздника, события)
+/// определённого года.
 class BirthdayEvent {
   final Person person;
   final EventKind kind;
 
-  /// Дата дня рождения (без времени).
+  /// Дата события (без времени).
   final DateTime birthday;
 
   /// Момент показа (время из настроек, локальное).
@@ -49,23 +47,105 @@ class BirthdayEvent {
   bool isRelevant(DateTime now) {
     if (kind == EventKind.warning) return now.isBefore(birthday);
     final end = DateTime(birthday.year, birthday.month,
-        birthday.day + kMissedBirthdayGraceDays + 1);
+        birthday.day + person.kind.graceDays + 1);
     return now.isBefore(end);
   }
 
   /// Заголовок и текст уведомления с точки зрения даты [at].
-  ({String title, String body}) texts(DateTime at) {
-    final name = person.name;
-    final age = person.year == null ? null : birthday.year - person.year!;
-    final dateStr = formatDayMonth(birthday.day, birthday.month);
-    final note = !withComment || person.comment.trim().isEmpty
-        ? ''
-        : '\n📝 ${person.comment.trim()}';
-    final ideas = withGifts
+  ({String title, String body}) texts(DateTime at) => switch (person.kind) {
+        EntryKind.birthday => _birthdayTexts(at),
+        EntryKind.anniversary => _anniversaryTexts(at),
+        EntryKind.holiday => _holidayTexts(at),
+        EntryKind.event => _eventTexts(at),
+      };
+
+  String get _dateStr => formatDayMonth(birthday.day, birthday.month);
+
+  String get _note => !withComment || person.comment.trim().isEmpty
+      ? ''
+      : '\n📝 ${person.comment.trim()}';
+
+  String get _giftNote {
+    final ideas = withGifts && person.kind.hasGifts
         ? person.gifts.where((g) => !g.given).map((g) => g.title)
         : const <String>[];
-    final giftNote =
-        ideas.isEmpty ? '' : '\n💡 Идеи подарков: ${ideas.join(', ')}';
+    return ideas.isEmpty ? '' : '\n💡 Идеи подарков: ${ideas.join(', ')}';
+  }
+
+  /// «Завтра» / «Через 3 дня» — для предупреждения.
+  String _when(DateTime at) {
+    final days = daysBetween(at, birthday);
+    return days <= 1 ? 'Завтра' : 'Через $days ${daysWord(days)}';
+  }
+
+  ({String title, String body}) _anniversaryTexts(DateTime at) {
+    final name = person.name;
+    final n = person.year == null ? null : birthday.year - person.year!;
+    final jubilee = n != null && isJubilee(n);
+    final count = n == null ? '' : ', $n ${yearsWord(n)}';
+    final mark = jubilee ? ' — юбилей!' : '';
+    if (kind == EventKind.warning) {
+      return (
+        title: '💍 Скоро годовщина: $name',
+        body: '${_when(at)} ($_dateStr) — $name$count$mark$_giftNote$_note',
+      );
+    }
+    if (daysBetween(birthday, at) <= 0) {
+      return (
+        title: jubilee ? '🎖 Сегодня юбилей!' : '💍 Сегодня годовщина!',
+        body: '$name$count.$_note',
+      );
+    }
+    return (
+      title: '💍 Пропущенная годовщина',
+      body: '$_dateStr была годовщина: $name$count.$_note',
+    );
+  }
+
+  ({String title, String body}) _holidayTexts(DateTime at) {
+    final name = person.name;
+    if (kind == EventKind.warning) {
+      return (
+        title: '🎊 Скоро праздник: $name',
+        body: '${_when(at)} ($_dateStr) — $name. '
+            'Не забудьте подготовить поздравления!$_giftNote$_note',
+      );
+    }
+    if (daysBetween(birthday, at) <= 0) {
+      return (
+        title: '🎊 Сегодня праздник!',
+        body: '$name. Не забудьте поздравить!$_note',
+      );
+    }
+    return (
+      title: '🎊 Пропущенный праздник',
+      body: '$_dateStr был праздник: $name.$_note',
+    );
+  }
+
+  ({String title, String body}) _eventTexts(DateTime at) {
+    final name = person.name;
+    if (kind == EventKind.warning) {
+      return (
+        title: '📌 Скоро: $name',
+        body: '${_when(at)} ($_dateStr) — $name.$_note',
+      );
+    }
+    if (daysBetween(birthday, at) <= 0) {
+      return (title: '📌 Сегодня: $name', body: 'Не забудьте: $name.$_note');
+    }
+    return (
+      title: '📌 Пропущенное событие',
+      body: '$_dateStr — $name. Ещё не поздно!$_note',
+    );
+  }
+
+  ({String title, String body}) _birthdayTexts(DateTime at) {
+    final name = person.name;
+    final age = person.year == null ? null : birthday.year - person.year!;
+    final dateStr = _dateStr;
+    final note = _note;
+    final giftNote = _giftNote;
     final jubilee = age != null && isJubilee(age);
     final occasion = jubilee ? 'юбилей' : 'день рождения';
     // «поздравить его/её», «подготовить ему/ей подарок»; без пола — без местоимения.
@@ -82,8 +162,7 @@ class BirthdayEvent {
     final ageStr = age != null ? '$age ${yearsWord(age)}' : '';
 
     if (kind == EventKind.warning) {
-      final days = daysBetween(at, birthday);
-      final when = days <= 1 ? 'Завтра' : 'Через $days ${daysWord(days)}';
+      final when = _when(at);
       final String what;
       if (age != null) {
         what = dat != null

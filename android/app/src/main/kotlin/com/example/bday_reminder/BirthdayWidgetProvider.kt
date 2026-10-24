@@ -15,13 +15,16 @@ import java.time.temporal.ChronoUnit
 import org.json.JSONArray
 
 /**
- * Виджет «Ближайшие дни рождения». Приложение сохраняет весь список
+ * Виджет «Ближайшие события»: дни рождения, годовщины, праздники и события.
+ * Приложение сохраняет весь список
  * (WidgetService.update), а ближайшие три и «через N дней» считаются здесь,
  * при каждой отрисовке, — так виджет остаётся верным и без запуска приложения.
  */
 class BirthdayWidgetProvider : HomeWidgetProvider() {
 
     private data class Entry(
+        /** Тип записи: b — день рождения, a — годовщина, h — праздник, e — событие. */
+        val kind: String,
         val name: String,
         val day: Int,
         val month: Int,
@@ -108,19 +111,26 @@ class BirthdayWidgetProvider : HomeWidgetProvider() {
     }
 
     private fun fill(views: RemoteViews, r: Row, e: Entry, narrow: Boolean) {
-        val color = when (e.gender) {
-            "m" -> Color.parseColor("#448AFF")
-            "f" -> Color.parseColor("#E5486A")
+        val color = when {
+            e.kind == "a" -> Color.parseColor("#8E5BD9")
+            e.kind == "h" -> Color.parseColor("#2EA35A")
+            e.kind == "e" -> Color.parseColor("#F08A24")
+            e.gender == "m" -> Color.parseColor("#448AFF")
+            e.gender == "f" -> Color.parseColor("#E5486A")
             else -> Color.parseColor("#8E8E93")
         }
         views.setInt(r.dot, "setColorFilter", color)
-        views.setTextViewText(r.initials, initials(e.name))
+        // У людей — инициалы, у остальных записей — значок типа.
+        views.setTextViewText(r.initials, KIND_EMOJI[e.kind] ?: initials(e.name))
         views.setTextViewText(r.name, e.name)
 
         val turning = e.year?.let { e.next.year - it }
         val jubilee = turning != null && turning > 0 && turning % 5 == 0
         var info = "${e.next.dayOfMonth} ${MONTHS[e.next.monthValue - 1]}"
-        if (turning != null) info += " · исполнится $turning"
+        if (turning != null) {
+            info += if (e.kind == "a") " · ${turning} ${plural(turning.toLong(), "год", "года", "лет")}"
+            else " · исполнится $turning"
+        }
         if (jubilee) info += " 🎖"
         val days = when (e.days) {
             0L -> "Сегодня 🎉"
@@ -144,6 +154,7 @@ class BirthdayWidgetProvider : HomeWidgetProvider() {
             if (month !in 1..12 || day !in 1..31) continue
             val next = nextOccurrence(month, day, today)
             result += Entry(
+                kind = o.optString("k", "b"),
                 name = o.optString("n"),
                 day = day,
                 month = month,
@@ -160,6 +171,8 @@ class BirthdayWidgetProvider : HomeWidgetProvider() {
         /** Примерная высота заголовка и одной строки, dp. */
         private const val TITLE_DP = 18
         private const val ROW_DP = 44
+
+        private val KIND_EMOJI = mapOf("a" to "💍", "h" to "🎊", "e" to "📌")
 
         private val MONTHS = listOf(
             "января", "февраля", "марта", "апреля", "мая", "июня",

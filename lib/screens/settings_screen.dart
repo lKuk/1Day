@@ -121,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SwitchListTile(
               secondary: const Icon(Icons.view_headline),
               title: const Text('Компактный список'),
-              subtitle: const Text('В карточке только имя и дата рождения'),
+              subtitle: const Text('В карточке только название и дата'),
               value: _settings.compactList,
               onChanged: (v) => _update(_settings.copyWith(compactList: v)),
             ),

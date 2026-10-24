@@ -30,8 +30,12 @@ class NotificationService {
   // Настройки канала Android нельзя изменить после создания —
   // при изменении звука/важности нужно менять id.
   static const _channelId = 'bday_silent_v1';
-  static const _channelName = 'Дни рождения';
-  static const _channelDesc = 'Беззвучные напоминания о днях рождения';
+  // Имя и описание канала менять можно: система обновит их у того же id.
+  static const _channelName = '1День';
+  static const _channelDesc =
+      'Беззвучные напоминания о днях рождения, праздниках и событиях';
+  static const _customChannelDesc =
+      'Напоминания о днях рождения, праздниках и событиях';
 
   /// Каналы со звуком и/или вибрацией: свой id на каждое сочетание
   /// (мелодия + вибрация), прежние удаляются. `bday_sound_` — старый префикс.
@@ -126,9 +130,9 @@ class NotificationService {
 
   static String _channelNameFor(AppSettings s) =>
       switch ((s.soundEnabled, s.vibrate)) {
-        (true, true) => 'Дни рождения (звук и вибрация)',
-        (true, false) => 'Дни рождения (со звуком)',
-        (false, true) => 'Дни рождения (вибрация)',
+        (true, true) => '1День (звук и вибрация)',
+        (true, false) => '1День (со звуком)',
+        (false, true) => '1День (вибрация)',
         _ => _channelName,
       };
 
@@ -144,7 +148,7 @@ class NotificationService {
       await android.createNotificationChannel(AndroidNotificationChannel(
         current,
         _channelNameFor(s),
-        description: 'Напоминания о днях рождения',
+        description: _customChannelDesc,
         importance: Importance.high,
         playSound: s.soundEnabled,
         sound: s.soundEnabled ? _soundOf(s) : null,
@@ -163,8 +167,7 @@ class NotificationService {
         android: AndroidNotificationDetails(
           _channelFor(s),
           _channelNameFor(s),
-          channelDescription:
-              _isCustom(s) ? 'Напоминания о днях рождения' : _channelDesc,
+          channelDescription: _isCustom(s) ? _customChannelDesc : _channelDesc,
           importance: Importance.high,
           priority: Priority.high,
           playSound: s.soundEnabled,

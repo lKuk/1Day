@@ -4,7 +4,11 @@ import '../utils/dates.dart';
 
 /// Настройки приложения (хранятся в settings.json, читаются и фоновой задачей).
 class AppSettings {
-  static const defaultListTitle = 'Дни рождения';
+  static const defaultListTitle = '1День';
+
+  /// Прежний заголовок по умолчанию: у тех, кто его не менял, он хранится
+  /// в settings.json — заменяем на новое название.
+  static const _legacyListTitle = 'Дни рождения';
 
   /// Заголовок главного экрана.
   final String listTitle;
@@ -35,7 +39,7 @@ class AppSettings {
   /// (null — стандартный звук уведомлений), [soundTitle] — её название.
   final bool soundEnabled;
 
-  /// Компактный список: в карточке только имя и дата рождения.
+  /// Компактный список: в карточке только название и дата.
   final bool compactList;
   final String? soundUri;
   final String? soundTitle;
@@ -113,9 +117,10 @@ class AppSettings {
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
-        listTitle: (j['listTitle'] as String?)?.trim().isNotEmpty == true
-            ? (j['listTitle'] as String).trim()
-            : defaultListTitle,
+        listTitle: switch ((j['listTitle'] as String?)?.trim()) {
+          final t? when t.isNotEmpty && t != _legacyListTitle => t,
+          _ => defaultListTitle,
+        },
         notifyHour: ((j['notifyHour'] as num?)?.toInt() ?? kDefaultNotifyHour)
             .clamp(0, 23),
         notifyMinute: ((j['notifyMinute'] as num?)?.toInt() ?? 0).clamp(0, 59),

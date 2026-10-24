@@ -22,8 +22,15 @@ class EditResult {
 class EditPersonScreen extends StatefulWidget {
   final Person? person;
 
+  /// Тип новой записи (у существующей берётся из неё).
+  final EntryKind kind;
+
   final AppSettings settings;
-  const EditPersonScreen({super.key, this.person, required this.settings});
+  const EditPersonScreen(
+      {super.key,
+      this.person,
+      this.kind = EntryKind.birthday,
+      required this.settings});
 
   @override
   State<EditPersonScreen> createState() => _EditPersonScreenState();
@@ -38,6 +45,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
   late final TextEditingController _daysBefore;
   late int _day;
   late int _month;
+  late EntryKind _kind;
   late bool _advance;
   Gender? _gender;
 
@@ -64,6 +72,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
         text: '${before > 0 ? before : s.defaultDaysBefore}');
     _day = p?.day ?? now.day;
     _month = p?.month ?? now.month;
+    _kind = p?.kind ?? widget.kind;
     _advance = before > 0;
     _gender = p?.gender;
     _nameGen = p?.nameGenitive;
@@ -79,21 +88,27 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     super.dispose();
   }
 
-  ThemeData get _theme => genderTheme(_gender, Theme.of(context).brightness);
+  /// Пол учитывается только у дня рождения.
+  Gender? get _effectiveGender => _kind.hasGender ? _gender : null;
+
+  ThemeData get _theme =>
+      entryTheme(_kind, _effectiveGender, Theme.of(context).brightness);
 
   /// Диалоги открываются из контекста над AnimatedTheme — подкрашиваем их сами.
   Widget _themed(BuildContext _, Widget? child) =>
       Theme(data: _theme, child: child!);
 
-  /// Год учитывается только когда введены все 4 цифры.
+  /// Год учитывается только когда введены все 4 цифры (и только у тех
+  /// типов, где он есть).
   int? get _yearValue {
+    if (!_kind.hasYear) return null;
     final t = _year.text.trim();
     return t.length == 4 ? int.tryParse(t) : null;
   }
 
   String? _validateYear(String? v) {
     final t = (v ?? '').trim();
-    if (t.isEmpty) return null;
+    if (t.isEmpty || !_kind.hasYear) return null;
     final y = int.tryParse(t);
     final now = DateTime.now();
     if (y == null || t.length != 4 || y < 1900 || y > now.year) {
@@ -108,6 +123,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
 
   Future<void> _pickFromCalendar() async {
     final now = DateTime.now();
+    if (!_kind.hasYear) return _pickDayMonth(now);
     var initial = DateTime(_yearValue ?? 1990, _month,
         _day.clamp(1, daysInMonth(_month, _yearValue ?? 1990)));
     if (initial.isAfter(now)) initial = now;
@@ -117,7 +133,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
       firstDate: DateTime(1900),
       lastDate: now,
       initialDatePickerMode: DatePickerMode.year,
-      helpText: 'Дата рождения',
+      helpText: _dateLabel,
       builder: _themed,
     );
     if (picked == null) return;
@@ -128,33 +144,79 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     });
   }
 
-  String _agePreview() {
-    final y = _yearValue;
-    if (y == null || _validateYear(_year.text) != null) {
-      return 'Возраст не известен — год рождения не указан';
-    }
-    final p = Person(id: '', name: '', day: _day, month: _month, year: y);
+  /// Праздник и событие без года: выбираем только день и месяц.
+  Future<void> _pickDayMonth(DateTime now) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: occurrenceIn(now.year, _month, _day),
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      helpText: _dateLabel,
+      builder: _themed,
+    );
+    if (picked == null) return;
+    setState(() {
+      _day = picked.day;
+      _month = picked.month;
+    });
+  }
+
+  String get _dateLabel => switch (_kind) {
+        EntryKind.birthday => 'Дата рождения',
+        EntryKind.anniversary => 'Дата события',
+        EntryKind.holiday || EntryKind.event => 'Дата (каждый год)',
+      };
+
+  /// Подпись под датой: возраст, число лет или сколько дней осталось.
+  String _preview() {
     final now = DateTime.now();
-    final age = p.ageAt(now)!;
-    final turning = p.turningAge(now)!;
+    final y = _yearValue;
+    final year = y != null && _validateYear(_year.text) == null ? y : null;
+    final p = Person(
+        id: '', kind: _kind, name: '', day: _day, month: _month, year: year);
     final days = p.daysUntil(now);
-    final base = '$age ${yearsWord(age)}';
-    final jubilee = isJubilee(turning) ? ' — юбилей 🎖' : '';
-    if (days == 0) return '$base — сегодня день рождения!$jubilee 🎉';
-    return '$base · через $days ${daysWord(days)} исполнится $turning$jubilee';
+    final when = days == 1 ? 'завтра' : 'через $days ${daysWord(days)}';
+    switch (_kind) {
+      case EntryKind.birthday:
+        if (year == null) return 'Возраст не известен — год рождения не указан';
+        final age = p.ageAt(now)!;
+        final turning = p.turningAge(now)!;
+        final base = '$age ${yearsWord(age)}';
+        final jubilee = isJubilee(turning) ? ' — юбилей 🎖' : '';
+        if (days == 0) return '$base — сегодня день рождения!$jubilee 🎉';
+        return '$base · $when исполнится $turning$jubilee';
+      case EntryKind.anniversary:
+        final turning = p.turningAge(now);
+        if (year == null || turning == null || turning <= 0) {
+          return days == 0
+              ? 'Сегодня! 🎉 Укажите год, чтобы считать годы'
+              : 'Будет $when · укажите год, чтобы считать годы';
+        }
+        final count = '$turning ${yearsWord(turning)}';
+        final jubilee = isJubilee(turning) ? ' — юбилей 🎖' : '';
+        if (days == 0) return 'Сегодня $count!$jubilee 🎉';
+        return '$count будет $when$jubilee';
+      case EntryKind.holiday:
+      case EntryKind.event:
+        return days == 0 ? 'Каждый год · сегодня! 🎉' : 'Каждый год · $when';
+    }
   }
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    final hasGender = _kind.hasGender;
     final person = Person(
       id: widget.person?.id ?? Person.newId(),
+      kind: _kind,
       name: _name.text.trim(),
       day: _day,
       month: _month,
-      year: _year.text.trim().isEmpty ? null : int.parse(_year.text.trim()),
-      gender: _gender,
-      nameGenitive: _nameGen,
-      nameDative: _nameDat,
+      year: !_kind.hasYear || _year.text.trim().isEmpty
+          ? null
+          : int.parse(_year.text.trim()),
+      gender: hasGender ? _gender : null,
+      nameGenitive: hasGender ? _nameGen : null,
+      nameDative: hasGender ? _nameDat : null,
       comment: _comment.text.trim(),
       gifts: _gifts,
       daysBefore: _advance ? int.tryParse(_daysBefore.text.trim()) ?? 0 : 0,
@@ -278,15 +340,15 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
     final maxDay = daysInMonth(_month);
     final theme = _theme;
     final zodiac = zodiacParts(_day, _month);
+    final tinted = isTinted(_kind, _effectiveGender);
+    final isPerson = _kind.hasGender;
     return AnimatedTheme(
       data: theme,
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor:
-              _gender == null ? null : theme.colorScheme.primaryContainer,
-          foregroundColor:
-              _gender == null ? null : theme.colorScheme.onPrimaryContainer,
-          title: Text(_isNew ? 'Новый день рождения' : 'Редактирование'),
+          backgroundColor: tinted ? theme.colorScheme.primaryContainer : null,
+          foregroundColor: tinted ? theme.colorScheme.onPrimaryContainer : null,
+          title: Text(_isNew ? _kind.newTitle : 'Редактирование'),
           actions: [
             if (!_isNew)
               IconButton(
@@ -306,15 +368,40 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
+              // Тип записи: от него зависят поля ниже и тексты уведомлений.
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final k in EntryKind.values)
+                    ChoiceChip(
+                      avatar: Text(k.emoji),
+                      label: Text(k.label),
+                      selected: _kind == k,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _kind = k),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _name,
-                textCapitalization: TextCapitalization.words,
+                textCapitalization: isPerson
+                    ? TextCapitalization.words
+                    : TextCapitalization.sentences,
                 decoration: InputDecoration(
-                  labelText: 'ФИО',
-                  prefixIcon: const Icon(Icons.person_outline),
+                  labelText: isPerson ? 'ФИО' : 'Название',
+                  hintText: switch (_kind) {
+                    EntryKind.birthday => null,
+                    EntryKind.anniversary => 'Например: Свадьба Алексея и Татьяны',
+                    EntryKind.holiday => 'Например: 8 Марта',
+                    EntryKind.event => 'Например: Продлить ОСАГО',
+                  },
+                  prefixIcon:
+                      Icon(isPerson ? Icons.person_outline : kindIcon(_kind)),
                   border: const OutlineInputBorder(),
                   // Ручное исправление склонения для уведомлений.
-                  suffixIcon: _name.text.trim().isEmpty
+                  suffixIcon: !isPerson || _name.text.trim().isEmpty
                       ? null
                       : IconButton(
                           tooltip: 'Склонение имени',
@@ -322,35 +409,38 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                           onPressed: _editDeclension,
                         ),
                 ),
-                validator: (v) =>
-                    (v ?? '').trim().isEmpty ? 'Введите имя' : null,
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? (isPerson ? 'Введите имя' : 'Введите название')
+                    : null,
                 // Имя изменилось — ручное склонение уже не подходит.
                 onChanged: (_) => setState(() {
                   _nameGen = null;
                   _nameDat = null;
                 }),
               ),
-              const SizedBox(height: 16),
-              SegmentedButton<Gender?>(
-                segments: const [
-                  ButtonSegment(
-                      value: Gender.male,
-                      label: Text('М'),
-                      icon: Icon(Icons.male)),
-                  ButtonSegment(
-                      value: Gender.female,
-                      label: Text('Ж'),
-                      icon: Icon(Icons.female)),
-                  ButtonSegment(value: null, label: Text('Не указан')),
-                ],
-                selected: {_gender},
-                showSelectedIcon: false,
-                onSelectionChanged: (s) => setState(() => _gender = s.first),
-              ),
+              if (isPerson) ...[
+                const SizedBox(height: 16),
+                SegmentedButton<Gender?>(
+                  segments: const [
+                    ButtonSegment(
+                        value: Gender.male,
+                        label: Text('М'),
+                        icon: Icon(Icons.male)),
+                    ButtonSegment(
+                        value: Gender.female,
+                        label: Text('Ж'),
+                        icon: Icon(Icons.female)),
+                    ButtonSegment(value: null, label: Text('Не указан')),
+                  ],
+                  selected: {_gender},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => setState(() => _gender = s.first),
+                ),
+              ],
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Text('Дата рождения',
+                  Text(_dateLabel,
                       style: Theme.of(context).textTheme.titleSmall),
                   const Spacer(),
                   TextButton.icon(
@@ -395,54 +485,58 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                       }),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 96,
-                    child: TextFormField(
-                      controller: _year,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(4),
-                      ],
-                      decoration: const InputDecoration(
-                        labelText: 'Год',
-                        hintText: 'необяз.',
-                        border: OutlineInputBorder(),
+                  if (_kind.hasYear) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 96,
+                      child: TextFormField(
+                        controller: _year,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(4),
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: 'Год',
+                          hintText: 'необяз.',
+                          border: OutlineInputBorder(),
+                        ),
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        validator: _validateYear,
+                        onChanged: (_) => setState(() {}),
                       ),
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      validator: _validateYear,
-                      onChanged: (_) => setState(() {}),
                     ),
-                  ),
+                  ],
                 ],
               ),
               // Знак зодиака — просто подпись под датой, не поле ввода.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                child: Row(
-                  children: [
-                    Text(zodiac.symbol,
-                        style: TextStyle(
-                            fontSize: 15, color: theme.colorScheme.primary)),
-                    const SizedBox(width: 6),
-                    Text(zodiac.name,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant)),
-                  ],
+              if (isPerson)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                  child: Row(
+                    children: [
+                      Text(zodiac.symbol,
+                          style: TextStyle(
+                              fontSize: 15, color: theme.colorScheme.primary)),
+                      const SizedBox(width: 6),
+                      Text(zodiac.name,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
                 ),
-              ),
-              // Возраст — такая же подпись, считается автоматически.
+              // Возраст (число лет, сколько осталось) — такая же подпись,
+              // считается автоматически.
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.cake_outlined,
+                    Icon(kindIcon(_kind),
                         size: 16, color: theme.colorScheme.primary),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(_agePreview(),
+                      child: Text(_preview(),
                           style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant)),
                     ),
@@ -466,7 +560,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                 ),
               ],
               // Скрытые идеи не стираются: сохраняются как были.
-              if (widget.settings.useGifts) ...[
+              if (widget.settings.useGifts && _kind.hasGifts) ...[
                 const SizedBox(height: 16),
                 Card(
                   margin: EdgeInsets.zero,
@@ -497,7 +591,7 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Напомнить заранее'),
                   subtitle: Text(
-                      'В день рождения уведомление придёт в ${widget.settings.notifyTimeLabel} '
+                      'В сам день уведомление придёт в ${widget.settings.notifyTimeLabel} '
                       'в любом случае'),
                   value: _advance,
                   onChanged: (v) => setState(() => _advance = v),

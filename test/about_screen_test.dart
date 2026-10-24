@@ -14,6 +14,9 @@ void main() {
   testWidgets('30 нажатий на автора показывают полное имя', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: AboutScreen()));
     await tester.scrollUntilVisible(find.text('lKAA'), 200);
+    // Докручиваем до конца, чтобы строка автора была видна целиком.
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
     for (var i = 0; i < 29; i++) {
       await tester.tap(find.text('lKAA'));
       await tester.pump(const Duration(milliseconds: 100));

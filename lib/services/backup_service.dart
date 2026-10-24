@@ -20,7 +20,7 @@ class BackupService {
       'people': people.map((p) => p.toJson()).toList(),
     });
     String two(int v) => v.toString().padLeft(2, '0');
-    final name = 'birthdays_${now.year}-${two(now.month)}-${two(now.day)}.json';
+    final name = '1day_${now.year}-${two(now.month)}-${two(now.day)}.json';
     return FilePicker.platform.saveFile(
       dialogTitle: 'Сохранить резервную копию',
       fileName: name,
@@ -42,7 +42,7 @@ class BackupService {
     try {
       final data = jsonDecode(utf8.decode(bytes));
       final list = data is Map ? data['people'] : data;
-      if (list is! List) throw const FormatException('Нет списка людей');
+      if (list is! List) throw const FormatException('Нет списка записей');
       return list
           .map((e) => Person.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();

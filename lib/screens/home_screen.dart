@@ -30,6 +30,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _exactOk = true;
   bool _searching = false;
   String _query = '';
+
+  /// Фильтр по типу записи (null — все).
+  EntryKind? _filter;
   final _search = TextEditingController();
 
   @override
@@ -102,12 +105,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _openEditor([Person? person]) async {
+  Future<void> _openEditor(
+      [Person? person, EntryKind kind = EntryKind.birthday]) async {
     final result = await Navigator.push<EditResult>(
       context,
       MaterialPageRoute(
-          builder: (_) =>
-              EditPersonScreen(person: person, settings: _settings)),
+          builder: (_) => EditPersonScreen(
+              person: person, kind: kind, settings: _settings)),
     );
     if (result == null) return;
     setState(() {
@@ -124,6 +128,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     });
     await _persist();
+  }
+
+  /// «+»: сначала выбираем, что добавить.
+  Future<void> _addNew() async {
+    final kind = await showModalBottomSheet<EntryKind>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final k in EntryKind.values)
+              ListTile(
+                leading: Text(k.emoji, style: const TextStyle(fontSize: 24)),
+                title: Text(k.label),
+                subtitle: Text(switch (k) {
+                  EntryKind.birthday => 'Возраст, юбилеи, идеи подарков',
+                  EntryKind.anniversary =>
+                    'Свадьба, знакомство, начало работы — сколько лет',
+                  EntryKind.holiday => '8 Марта, День учителя, Новый год…',
+                  EntryKind.event => 'Продлить страховку, пройти ТО, оплатить…',
+                }),
+                onTap: () => Navigator.pop(ctx, k),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (kind != null) await _openEditor(null, kind);
   }
 
   Future<void> _export() async {
@@ -236,11 +269,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final c = a.daysUntil(now).compareTo(b.daysUntil(now));
         return c != 0 ? c : a.name.compareTo(b.name);
       });
-    final visible = _query.isEmpty
-        ? sorted
-        : sorted.where((p) => p.name.toLowerCase().contains(_query)).toList();
+    // Фильтр показываем, только если в списке больше одного типа.
+    final kinds = {for (final p in _people) p.kind};
+    final filter = kinds.length > 1 && kinds.contains(_filter) ? _filter : null;
+    final visible = sorted
+        .where((p) =>
+            (filter == null || p.kind == filter) &&
+            (_query.isEmpty || p.name.toLowerCase().contains(_query)))
+        .toList();
 
-    /// Заголовок раздела: месяц ближайшего дня рождения (с годом, если не текущий).
+    /// Заголовок раздела: месяц ближайшей даты (с годом, если не текущий).
     String monthOf(Person p) {
       final d = p.nextBirthday(now);
       final m = monthsNominative[d.month - 1];
@@ -267,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   autofocus: true,
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
-                    hintText: 'Поиск по имени',
+                    hintText: 'Поиск',
                     border: InputBorder.none,
                   ),
                   onChanged: (v) =>
@@ -329,7 +367,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         floatingActionButton: FloatingActionButton(
           tooltip: 'Добавить',
-          onPressed: () => _openEditor(),
+          onPressed: _addNew,
           child: const Icon(Icons.add),
         ),
         body: _loading
@@ -355,15 +393,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         action: 'Настроить',
                         onPressed: NotificationService.requestExactAlarms,
                       ),
+                    if (kinds.length > 1)
+                      _KindFilter(
+                        kinds: [
+                          for (final k in EntryKind.values)
+                            if (kinds.contains(k)) k,
+                        ],
+                        selected: filter,
+                        onSelected: (k) => setState(() => _filter = k),
+                      ),
                     if (sorted.isEmpty)
                       const Padding(
                         padding: EdgeInsets.only(top: 120),
                         child: Column(
                           children: [
-                            Icon(Icons.cake_outlined, size: 72),
+                            Icon(Icons.event_note_outlined, size: 72),
                             SizedBox(height: 12),
                             Text(
-                                'Пока никого нет.\nНажмите «+», чтобы добавить.',
+                                'Пока ничего нет.\nНажмите «+», чтобы добавить '
+                                'день рождения, годовщину, праздник или событие.',
                                 textAlign: TextAlign.center),
                           ],
                         ),
@@ -371,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     if (sorted.isNotEmpty && visible.isEmpty)
                       const Padding(
                         padding: EdgeInsets.only(top: 120),
-                        child: Text('Никого не найдено',
+                        child: Text('Ничего не найдено',
                             textAlign: TextAlign.center),
                       ),
                     for (final (i, p) in visible.indexed) ...[
@@ -422,6 +470,38 @@ class _WarningCard extends StatelessWidget {
   }
 }
 
+/// Чипы «Все / Дни рождения / Праздники…» — только для типов, что есть в списке.
+class _KindFilter extends StatelessWidget {
+  final List<EntryKind> kinds;
+  final EntryKind? selected;
+  final ValueChanged<EntryKind?> onSelected;
+  const _KindFilter(
+      {required this.kinds, required this.selected, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(String label, EntryKind? k) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(label),
+            selected: selected == k,
+            showCheckmark: false,
+            onSelected: (_) => onSelected(k),
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+      child: Row(
+        children: [
+          chip('Все', null),
+          for (final k in kinds) chip('${k.emoji} ${k.pluralLabel}', k),
+        ],
+      ),
+    );
+  }
+}
+
 class _MonthHeader extends StatelessWidget {
   final String label;
   const _MonthHeader(this.label);
@@ -446,7 +526,7 @@ class _PersonTile extends StatelessWidget {
   /// Колокольчик «напоминание заранее» — только если функция включена.
   final bool showAdvance;
 
-  /// Компактный вид: одна строка — имя и дата рождения.
+  /// Компактный вид: одна строка — название и дата.
   final bool compact;
   const _PersonTile(
       {required this.person,
@@ -455,23 +535,26 @@ class _PersonTile extends StatelessWidget {
       required this.compact,
       required this.onTap});
 
+  /// У людей — инициалы, у остальных записей — значок типа.
   String get _initials {
+    if (!person.kind.hasGender) return person.kind.emoji;
     final parts = person.name.split(RegExp(r'\s+')).where((s) => s.isNotEmpty);
     return parts.take(2).map((s) => s[0].toUpperCase()).join();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = genderTheme(person.gender, Theme.of(context).brightness);
+    final theme =
+        entryTheme(person.kind, person.gender, Theme.of(context).brightness);
     final cs = theme.colorScheme;
     final days = person.daysUntil(now);
     final age = person.ageAt(now);
     final turning = person.turningAge(now);
     final isToday = days == 0;
-    // Без пола — обычная запись без подложки, как раньше.
-    final tileColor = person.gender == null
-        ? null
-        : cs.primaryContainer.withValues(alpha: 0.35);
+    // День рождения без пола — обычная запись без подложки, как раньше.
+    final tileColor = isTinted(person.kind, person.gender)
+        ? cs.primaryContainer.withValues(alpha: 0.35)
+        : null;
     final avatar = CircleAvatar(
       radius: compact ? 14 : 20,
       backgroundColor: isToday ? cs.primary : cs.primaryContainer,
@@ -507,13 +590,29 @@ class _PersonTile extends StatelessWidget {
       );
     }
 
-    final line1 = age != null
+    final isAnniversary = person.kind == EntryKind.anniversary;
+    final line1 = age != null && !isAnniversary
         ? '${person.dateLabel} · $age ${yearsWord(age)}'
         : person.dateLabel;
     final jubilee = turning != null && isJubilee(turning) ? ' — юбилей 🎖' : '';
-    final turnText = turning != null ? ' · исполнится $turning$jubilee' : '';
+    // День рождения — «исполнится 30», годовщина — «будет 10 лет».
+    final count = turning == null || turning <= 0
+        ? null
+        : isAnniversary
+            ? '$turning ${yearsWord(turning)}'
+            : '$turning';
+    final turnText = count == null
+        ? ''
+        : isAnniversary
+            ? ' · будет $count$jubilee'
+            : ' · исполнится $count$jubilee';
+    final todayText = count == null
+        ? ''
+        : isAnniversary
+            ? ' $count$jubilee'
+            : ' Исполняется $count$jubilee';
     final line2 = isToday
-        ? '🎉 Сегодня!${turning != null ? ' Исполняется $turning$jubilee' : ''}'
+        ? '🎉 Сегодня!$todayText'
         : days == 1
             ? 'Завтра$turnText'
             : 'Через $days ${daysWord(days)}$turnText';

@@ -3,6 +3,48 @@ import 'dart:math';
 import '../utils/dates.dart';
 import '../utils/declension.dart';
 
+/// Тип записи. От него зависят поля редактора и тексты уведомлений.
+enum EntryKind {
+  birthday('b', 'День рождения', 'Дни рождения', '🎂', 'Новый день рождения'),
+  anniversary('a', 'Годовщина', 'Годовщины', '💍', 'Новая годовщина'),
+  holiday('h', 'Праздник', 'Праздники', '🎊', 'Новый праздник'),
+  event('e', 'Событие', 'События', '📌', 'Новое событие');
+
+  final String code;
+  final String label;
+  final String pluralLabel;
+  final String emoji;
+
+  /// Заголовок редактора для новой записи.
+  final String newTitle;
+  const EntryKind(
+      this.code, this.label, this.pluralLabel, this.emoji, this.newTitle);
+
+  /// Год: рождения или самого события — от него считается «N лет».
+  bool get hasYear => this == birthday || this == anniversary;
+
+  /// Пол и склонение имени — только у людей.
+  bool get hasGender => this == birthday;
+
+  /// Идеи подарков: к дню рождения, годовщине и празднику.
+  bool get hasGifts => this != event;
+
+  /// Сколько дней после даты ещё показывать пропущенное уведомление
+  /// (0 — только в сам день).
+  int get graceDays => switch (this) {
+        birthday || anniversary => 3,
+        holiday => 0,
+        event => 1,
+      };
+
+  static EntryKind fromCode(Object? c) {
+    for (final k in values) {
+      if (k.code == c) return k;
+    }
+    return birthday; // старые записи без типа — дни рождения
+  }
+}
+
 /// Пол необязателен; от него зависит цвет записи.
 enum Gender {
   male('m'),
@@ -41,13 +83,16 @@ class Gift {
   }
 }
 
+/// Запись списка: день рождения, годовщина, праздник или событие.
+/// Для всех типов, кроме дня рождения, [name] — название.
 class Person {
   final String id;
+  final EntryKind kind;
   final String name;
   final int day;
   final int month;
 
-  /// Год рождения необязателен.
+  /// Год рождения (у годовщины — год события) необязателен.
   final int? year;
   final Gender? gender;
 
@@ -65,6 +110,7 @@ class Person {
 
   const Person({
     required this.id,
+    this.kind = EntryKind.birthday,
     required this.name,
     required this.day,
     required this.month,
@@ -104,6 +150,7 @@ class Person {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        if (kind != EntryKind.birthday) 'kind': kind.code,
         'name': name,
         'day': day,
         'month': month,
@@ -117,10 +164,11 @@ class Person {
       };
 
   factory Person.fromJson(Map<String, dynamic> j) {
+    final kind = EntryKind.fromCode(j['kind']);
     final name = (j['name'] ?? '').toString().trim();
     final day = (j['day'] as num?)?.toInt();
     final month = (j['month'] as num?)?.toInt();
-    final year = (j['year'] as num?)?.toInt();
+    final year = kind.hasYear ? (j['year'] as num?)?.toInt() : null;
     if (name.isEmpty ||
         day == null ||
         month == null ||
@@ -134,13 +182,14 @@ class Person {
       id: (j['id'] as String?)?.trim().isNotEmpty == true
           ? j['id'] as String
           : newId(),
+      kind: kind,
       name: name,
       day: day,
       month: month,
       year: year,
-      gender: Gender.fromCode(j['gender']),
-      nameGenitive: _optString(j['nameGen']),
-      nameDative: _optString(j['nameDat']),
+      gender: kind.hasGender ? Gender.fromCode(j['gender']) : null,
+      nameGenitive: kind.hasGender ? _optString(j['nameGen']) : null,
+      nameDative: kind.hasGender ? _optString(j['nameDat']) : null,
       comment: (j['comment'] ?? '').toString(),
       gifts: [
         for (final g in (j['gifts'] as List?) ?? const [])
