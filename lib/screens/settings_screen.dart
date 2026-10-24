@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../models/settings.dart';
@@ -166,6 +168,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: Text(_settings.soundTitle ?? 'По умолчанию'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _pickRingtone,
+              ),
+            // На iOS вибрацией управляет система вместе со звуком.
+            if (Platform.isAndroid)
+              SwitchListTile(
+                secondary: const Icon(Icons.vibration),
+                title: const Text('Вибрация'),
+                subtitle: Text(_settings.vibrate
+                    ? 'Телефон вибрирует при уведомлении'
+                    : 'Без вибрации'),
+                value: _settings.vibrate,
+                onChanged: (v) => _update(_settings.copyWith(vibrate: v)),
               ),
             SwitchListTile(
               secondary: const Icon(Icons.card_giftcard),

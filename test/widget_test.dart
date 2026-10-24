@@ -111,6 +111,10 @@ void main() {
         isNot(contains('Любит розы')));
     expect(AppSettings.fromJson({}).useComments, isTrue);
     expect(AppSettings.fromJson({}).soundEnabled, isFalse);
+    expect(AppSettings.fromJson({}).vibrate, isFalse);
+    expect(
+        AppSettings.fromJson(const AppSettings(vibrate: true).toJson()).vibrate,
+        isTrue);
     expect(AppSettings.fromJson({}).listTitle, 'Дни рождения');
     expect(AppSettings.fromJson({'listTitle': '  '}).listTitle, 'Дни рождения');
     expect(

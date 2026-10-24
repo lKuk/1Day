@@ -40,6 +40,9 @@ class AppSettings {
   final String? soundUri;
   final String? soundTitle;
 
+  /// Вибрация при уведомлении (Android).
+  final bool vibrate;
+
   const AppSettings({
     this.listTitle = defaultListTitle,
     this.notifyHour = kDefaultNotifyHour,
@@ -54,6 +57,7 @@ class AppSettings {
     this.compactList = false,
     this.soundUri,
     this.soundTitle,
+    this.vibrate = false,
   });
 
   String get notifyTimeLabel => formatTime(notifyHour, notifyMinute);
@@ -72,6 +76,7 @@ class AppSettings {
     bool? compactList,
     String? soundUri,
     String? soundTitle,
+    bool? vibrate,
   }) =>
       AppSettings(
         listTitle: listTitle ?? this.listTitle,
@@ -87,6 +92,7 @@ class AppSettings {
         compactList: compactList ?? this.compactList,
         soundUri: soundUri ?? this.soundUri,
         soundTitle: soundTitle ?? this.soundTitle,
+        vibrate: vibrate ?? this.vibrate,
       );
 
   Map<String, dynamic> toJson() => {
@@ -103,6 +109,7 @@ class AppSettings {
         'compactList': compactList,
         if (soundUri != null) 'soundUri': soundUri,
         if (soundTitle != null) 'soundTitle': soundTitle,
+        'vibrate': vibrate,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -124,5 +131,6 @@ class AppSettings {
         compactList: j['compactList'] as bool? ?? false,
         soundUri: j['soundUri'] as String?,
         soundTitle: j['soundTitle'] as String?,
+        vibrate: j['vibrate'] as bool? ?? false,
       );
 }

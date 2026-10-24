@@ -33,10 +33,10 @@ class NotificationService {
   static const _channelName = 'Дни рождения';
   static const _channelDesc = 'Беззвучные напоминания о днях рождения';
 
-  /// Каналы со звуком: свой id на каждую мелодию, старые удаляются.
-  static const _soundChannelPrefix = 'bday_sound_';
-  static const _soundChannelName = 'Дни рождения (со звуком)';
-  static const _soundChannelDesc = 'Напоминания о днях рождения со звуком';
+  /// Каналы со звуком и/или вибрацией: свой id на каждое сочетание
+  /// (мелодия + вибрация), прежние удаляются. `bday_sound_` — старый префикс.
+  static const _customChannelPrefix = 'bday_ch_';
+  static const _oldChannelPrefixes = ['bday_sound_', _customChannelPrefix];
 
   /// Лимит iOS — 64 запланированных уведомления, оставляем запас.
   static const _maxScheduled = 60;
@@ -116,31 +116,43 @@ class NotificationService {
     return await _android?.canScheduleExactNotifications() ?? true;
   }
 
-  static String _channelFor(AppSettings s) => s.soundEnabled
-      ? '$_soundChannelPrefix${notificationIdFor(s.soundUri ?? 'default')}'
-      : _channelId;
+  static bool _isCustom(AppSettings s) => s.soundEnabled || s.vibrate;
+
+  static String _channelFor(AppSettings s) {
+    if (!_isCustom(s)) return _channelId;
+    final sound = s.soundEnabled ? s.soundUri ?? 'default' : 'none';
+    return '$_customChannelPrefix${notificationIdFor('$sound|${s.vibrate}')}';
+  }
+
+  static String _channelNameFor(AppSettings s) =>
+      switch ((s.soundEnabled, s.vibrate)) {
+        (true, true) => 'Дни рождения (звук и вибрация)',
+        (true, false) => 'Дни рождения (со звуком)',
+        (false, true) => 'Дни рождения (вибрация)',
+        _ => _channelName,
+      };
 
   static AndroidNotificationSound? _soundOf(AppSettings s) =>
       s.soundUri == null ? null : UriAndroidNotificationSound(s.soundUri!);
 
-  /// Создаёт канал под текущий звук и удаляет каналы прежних мелодий.
+  /// Создаёт канал под текущие звук и вибрацию и удаляет прежние каналы.
   static Future<void> _ensureChannel(AppSettings s) async {
     final android = _android;
     if (android == null) return;
     final current = _channelFor(s);
-    if (s.soundEnabled) {
+    if (_isCustom(s)) {
       await android.createNotificationChannel(AndroidNotificationChannel(
         current,
-        _soundChannelName,
-        description: _soundChannelDesc,
+        _channelNameFor(s),
+        description: 'Напоминания о днях рождения',
         importance: Importance.high,
-        playSound: true,
-        sound: _soundOf(s),
-        enableVibration: false,
+        playSound: s.soundEnabled,
+        sound: s.soundEnabled ? _soundOf(s) : null,
+        enableVibration: s.vibrate,
       ));
     }
     for (final c in await android.getNotificationChannels() ?? const []) {
-      if (c.id.startsWith(_soundChannelPrefix) && c.id != current) {
+      if (_oldChannelPrefixes.any(c.id.startsWith) && c.id != current) {
         await android.deleteNotificationChannel(c.id);
       }
     }
@@ -150,13 +162,14 @@ class NotificationService {
       NotificationDetails(
         android: AndroidNotificationDetails(
           _channelFor(s),
-          s.soundEnabled ? _soundChannelName : _channelName,
-          channelDescription: s.soundEnabled ? _soundChannelDesc : _channelDesc,
+          _channelNameFor(s),
+          channelDescription:
+              _isCustom(s) ? 'Напоминания о днях рождения' : _channelDesc,
           importance: Importance.high,
           priority: Priority.high,
           playSound: s.soundEnabled,
           sound: s.soundEnabled ? _soundOf(s) : null,
-          enableVibration: false,
+          enableVibration: s.vibrate,
           category: AndroidNotificationCategory.reminder,
           visibility: NotificationVisibility.public,
           styleInformation: BigTextStyleInformation(body),
@@ -226,7 +239,8 @@ class NotificationService {
     final settings = await Storage.loadSettings();
     await _ensureChannel(settings);
     const title = '🎉 Проверка уведомлений';
-    final sound = settings.soundEnabled ? 'со звуком' : 'без звука';
+    final sound = (settings.soundEnabled ? 'со звуком' : 'без звука') +
+        (settings.vibrate ? ' и с вибрацией' : '');
     final body = 'Так будет выглядеть напоминание: $sound, всплывающим окном.';
     await _plugin.show(_testId, title, body, _details(body, settings),
         payload: _payload('test', title, body));
