@@ -34,7 +34,7 @@ class BirthdayApp extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: themeModeNotifier,
       builder: (context, mode, _) => MaterialApp(
-        title: '1День',
+        title: '1Day',
         debugShowCheckedModeBanner: false,
         theme: appTheme(Brightness.light),
         darkTheme: appTheme(Brightness.dark),

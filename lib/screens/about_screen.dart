@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 /// Версия приложения — та же, что в pubspec.yaml.
 const kAppVersion = '1.32.0';
 const _author = 'lKAA';
-const _authorFullName = 'Куклин Алексей';
+const _authorFullName = 'Алексей';
 const _copyrightYear = 2021;
 
 /// Экран «О программе»: назначение, возможности и автор.
@@ -89,7 +89,7 @@ class AboutScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text('1День',
+          Text('1Day',
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall),
           Text('Версия $kAppVersion',

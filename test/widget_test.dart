@@ -115,11 +115,11 @@ void main() {
     expect(
         AppSettings.fromJson(const AppSettings(vibrate: true).toJson()).vibrate,
         isTrue);
-    expect(AppSettings.fromJson({}).listTitle, '1День');
-    expect(AppSettings.fromJson({'listTitle': '  '}).listTitle, '1День');
+    expect(AppSettings.fromJson({}).listTitle, '1Day');
+    expect(AppSettings.fromJson({'listTitle': '  '}).listTitle, '1Day');
     // Прежний заголовок по умолчанию меняется на новое название.
     expect(AppSettings.fromJson({'listTitle': 'Дни рождения'}).listTitle,
-        '1День');
+        '1Day');
     expect(
         AppSettings.fromJson(const AppSettings(listTitle: 'Семья').toJson())
             .listTitle,

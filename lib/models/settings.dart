@@ -4,7 +4,7 @@ import '../utils/dates.dart';
 
 /// Настройки приложения (хранятся в settings.json, читаются и фоновой задачей).
 class AppSettings {
-  static const defaultListTitle = '1День';
+  static const defaultListTitle = '1Day';
 
   /// Прежний заголовок по умолчанию: у тех, кто его не менял, он хранится
   /// в settings.json — заменяем на новое название.

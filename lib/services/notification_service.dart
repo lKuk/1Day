@@ -31,7 +31,7 @@ class NotificationService {
   // при изменении звука/важности нужно менять id.
   static const _channelId = 'bday_silent_v1';
   // Имя и описание канала менять можно: система обновит их у того же id.
-  static const _channelName = '1День';
+  static const _channelName = '1Day';
   static const _channelDesc =
       'Беззвучные напоминания о днях рождения, праздниках и событиях';
   static const _customChannelDesc =
@@ -130,9 +130,9 @@ class NotificationService {
 
   static String _channelNameFor(AppSettings s) =>
       switch ((s.soundEnabled, s.vibrate)) {
-        (true, true) => '1День (звук и вибрация)',
-        (true, false) => '1День (со звуком)',
-        (false, true) => '1День (вибрация)',
+        (true, true) => '1Day (звук и вибрация)',
+        (true, false) => '1Day (со звуком)',
+        (false, true) => '1Day (вибрация)',
         _ => _channelName,
       };
 
